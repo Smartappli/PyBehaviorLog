@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Run Renovate
-        uses: renovatebot/github-action@7b402fe76b7bc4273576663a09be2f0f85266e2f
+        uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38
         with:
           configurationFile: .github/renovate-config.json
           token: ${{ secrets.RENOVATE_TOKEN }}
