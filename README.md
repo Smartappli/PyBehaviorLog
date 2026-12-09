@@ -8,6 +8,10 @@
 
 PyBehaviorLog is an ASGI-first behavioral observation platform built with Django 6.0.5. It is designed for research teams who need video-assisted coding, live observations, structured ethograms, review workflows, and exportable analytics without being locked into a desktop-only workflow.
 
+## Your first observation
+
+Create a project, add a subject, and define the behaviors you want to record in its ethogram. Use a point event for a single occurrence and a state event for a behavior with a start and an end. Start a live or video session, record a few events, and review them on the timeline before exporting. If you already have observations in BORIS or CowLog, check which fields and formats the importer supports. [Compatibility guide](docs/compatibility.md)
+
 ## What is in this version
 
 This version extends the earlier CowLog/BORIS-inspired foundations with:
@@ -125,4 +129,4 @@ Additional English documentation is available in:
 
 ## License
 
-This repository is marked as **AGPL-3.0-only**.
+PyBehaviorLog's original code is licensed under **AGPL-3.0-only**. The project dependencies retain their respective licenses. [Project license](LICENSE)
