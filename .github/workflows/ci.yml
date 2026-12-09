@@ -30,15 +30,32 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.13.13"
+          python-version: ${{ matrix.python-version }}
+          activate-environment: true
+          no-project: true
+
+      - name: Check that the CI lock matches its inputs
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          uv pip compile --no-build --universal --python-version 3.12 --generate-hashes --output-file requirements-ci.txt --quiet requirements-ci.in
+          git diff --exit-code -- requirements-ci.txt
+
+      - name: Install locked CI dependencies from wheels
+        run: |
+          python -m ensurepip
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-ci.txt
+          python -m pip check
 
       - name: Run Django system checks
-        run: uv run --no-project --with-requirements requirements-dev.txt python manage.py check
+        run: python manage.py check
 
       - name: Run pre-commit
-        run: uv run --no-project --with-requirements requirements-dev.txt pre-commit run --all-files --show-diff-on-failure
+        run: pre-commit run --all-files --show-diff-on-failure
 
       - name: Analyze dependency licenses
-        run: uv run --no-project --with-requirements requirements-dev.txt --with pip-licenses pip-licenses --format=markdown --with-authors --with-urls --output-file licenses-report.md
+        run: pip-licenses --format=markdown --with-authors --with-urls --output-file licenses-report.md
 
       - name: Upload license report
         uses: actions/upload-artifact@v7
@@ -48,5 +65,5 @@ jobs:
 
       - name: Run unit tests with coverage
         run: |
-          uv run --no-project --with-requirements requirements-dev.txt coverage run manage.py test
-          uv run --no-project --with-requirements requirements-dev.txt coverage report --fail-under=81
+          coverage run manage.py test
+          coverage report --fail-under=81
