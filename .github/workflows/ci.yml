@@ -43,7 +43,10 @@ jobs:
           git diff --exit-code -- requirements-ci.txt
 
       - name: Install locked CI dependencies from wheels
-        run: uv pip sync --python .venv --no-build --require-hashes --strict requirements-ci.txt
+        run: |
+          python -m ensurepip
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-ci.txt
+          python -m pip check
 
       - name: Run Django system checks
         run: python manage.py check
