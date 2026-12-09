@@ -6,7 +6,7 @@ dependencies = [
   "Django[argon2]==6.1.4",
   "granian==2.8.10",
   "openpyxl==3.1.5",
-  "psycopg[binary,pool]==3.3.9",
+  "psycopg[binary,pool]==3.3.10",
   "redis[hiredis]==8.2.0",
 ]
 
