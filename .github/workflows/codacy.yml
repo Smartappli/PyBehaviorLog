@@ -29,7 +29,7 @@ jobs:
   codacy-security-scan:
     permissions:
       contents: read # for actions/checkout to fetch code
-      security-events: write # for github/codeql-action/upload-sarif to upload SARIF results
+      security-events: write # to publish SARIF results to GitHub code scanning
       actions: read # only required for a private repository by github/codeql-action/upload-sarif to get the Action run status
     name: Codacy Security Scan
     runs-on: ubuntu-latest
@@ -54,42 +54,50 @@ jobs:
           # This will handover control about PR rejection to the GitHub side
           max-allowed-issues: 2147483647
 
-      - name: Split SARIF runs
+      - name: Prepare Codacy reports for code scanning
         run: |
           python3 - <<'PY'
           import json
-          import pathlib
-          import re
+          import os
+          from collections import Counter
+          from pathlib import Path
+          from urllib.parse import quote
 
-          source = pathlib.Path('results.sarif')
-          target_dir = pathlib.Path('sarif-results')
-          target_dir.mkdir(exist_ok=True)
-
-          report = json.loads(source.read_text(encoding='utf-8'))
+          report = json.loads(Path('results.sarif').read_text(encoding='utf-8'))
           runs = report.get('runs') or []
           if not runs:
               raise SystemExit('Codacy did not produce any SARIF runs')
 
-          for index, run in enumerate(runs, start=1):
-              tool_name = (
-                  run.get('tool', {}).get('driver', {}).get('name')
-                  or f'codacy-run-{index}'
+          occurrences = Counter()
+          for run in runs:
+              name = run['tool']['driver']['name']
+              occurrences[name] += 1
+              # GitHub uses the part before the final slash as the analysis category.
+              run.setdefault('automationDetails', {})['id'] = (
+                  f'codacy/{quote(name, safe="")}/{occurrences[name]}/'
               )
-              safe_tool_name = re.sub(r'[^A-Za-z0-9_.-]+', '-', tool_name).strip('-')
-              run['automationDetails'] = {
-                  'id': f'codacy/{index}-{safe_tool_name or "analysis"}'
-              }
-              split_report = dict(report)
-              split_report['runs'] = [run]
-              output = target_dir / f'{index:02d}-{safe_tool_name or "analysis"}.sarif'
-              output.write_text(
-                  json.dumps(split_report, ensure_ascii=False, indent=2) + '\n',
-                  encoding='utf-8',
-              )
+
+          target = Path(os.environ['RUNNER_TEMP']) / 'codacy-sarif'
+          target.mkdir()
+          # GitHub accepts at most 20 SARIF runs per upload.
+          limit = 20
+          for start in range(0, len(runs), limit):
+              batch = {**report, 'runs': runs[start:start + limit]}
+              path = target / f'batch-{start // limit + 1:02d}.sarif'
+              path.write_text(json.dumps(batch), encoding='utf-8')
+              print(f'{path.name} contains {len(batch["runs"])} Codacy analyses')
           PY
 
-      # Upload the SARIF file generated in the previous step
-      - name: Upload SARIF results file
-        uses: github/codeql-action/upload-sarif@v4.39.6
-        with:
-          sarif_file: sarif-results
+      - name: Set up the CodeQL CLI
+        id: codeql
+        uses: github/codeql-action/setup-codeql@v4.39.6
+
+      - name: Publish each SARIF batch and wait for GitHub to process it
+        env:
+          CODEQL: ${{ steps.codeql.outputs.codeql-path }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for report in "$RUNNER_TEMP"/codacy-sarif/*.sarif; do
+            "$CODEQL" github upload-results --sarif="$report" \
+              --repository="$GITHUB_REPOSITORY" --ref="$GITHUB_REF" --commit="$GITHUB_SHA"
+          done
