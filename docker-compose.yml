@@ -37,6 +37,7 @@ services:
   db:
     image: postgres:19-bookworm
     environment:
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: pybehaviorlog
       POSTGRES_USER: pybehaviorlog
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or local .env file}

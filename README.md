@@ -81,13 +81,14 @@ For ASGI-parity in local development, use Granian (instead of the Django dev ser
 
 ```bash
 cp .env.example .env
+# Set POSTGRES_PASSWORD in .env before starting the database.
 docker compose up --build
 ```
 
 The default Docker stack starts:
 
 - `web`: Django on Granian / ASGI
-- `db`: PostgreSQL 18
+- `db`: PostgreSQL 19
 - `redis`: Redis 8
 
 ## Development workflow
