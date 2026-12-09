@@ -125,7 +125,7 @@ def build_database_config() -> dict[str, object]:
     return {
         'ENGINE': 'django.db.backends.postgresql',
         **postgres_settings,
-        'CONN_MAX_AGE': env_int('DB_CONN_MAX_AGE', 60),
+        'CONN_MAX_AGE': env_int('DB_CONN_MAX_AGE', 0),
         'OPTIONS': {'pool': postgres_pool_config()},
     }
 
