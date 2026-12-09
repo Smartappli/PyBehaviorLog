@@ -51,6 +51,10 @@ pre-commit run --all-files
 Use focused tests while developing, then run the broader suite before opening a
 pull request.
 
+CI installs wheels from `requirements-ci.txt`, including on Python 3.12. After
+changing `requirements.txt`, `requirements-dev.txt`, or `requirements-ci.in`,
+regenerate the lock with the command in the header of `requirements-ci.txt`.
+
 ## Django Changes
 
 - Include migrations for model changes.
