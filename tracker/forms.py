@@ -131,7 +131,9 @@ class KeyboardProfileForm(forms.ModelForm):
 class EthogramImportForm(forms.Form):
     file = forms.FileField(
         label=_('File'),
-        help_text=_('JSON export from PyBehaviorLog, BORIS-compatible JSON, or native .boris JSON.'),
+        help_text=_(
+            'JSON export from PyBehaviorLog, BORIS-compatible JSON, or native .boris JSON.'
+        ),
     )
     replace_existing = forms.BooleanField(
         required=False,
