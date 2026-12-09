@@ -31,7 +31,7 @@ Use `deploy/dealhost.env.example` as the environment template.
 The Docker image starts Granian with:
 
 ```bash
-granian --interface asgi --host 0.0.0.0 --port ${PORT:-8000} --workers ${GRANIAN_WORKERS:-2} --blocking-threads ${GRANIAN_BLOCKING_THREADS:-4} config.asgi:application
+granian --interface asgi --host 0.0.0.0 --port ${PORT:-8000} --workers ${GRANIAN_WORKERS:-2} --blocking-threads ${GRANIAN_BLOCKING_THREADS:-1} config.asgi:application
 ```
 
 The entrypoint runs migrations and static collection by default. Disable those
