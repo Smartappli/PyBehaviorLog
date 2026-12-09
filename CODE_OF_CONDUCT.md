@@ -36,4 +36,3 @@ permanently restrict participation for repeated or severe violations.
 If you need to report conduct concerns, contact a repository maintainer through
 GitHub. For security issues, follow `SECURITY.md` instead of posting details in
 public project spaces.
-

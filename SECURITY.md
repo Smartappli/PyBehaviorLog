@@ -42,4 +42,3 @@ Maintainers will triage reports based on severity, reproducibility, and affected
 versions. Confirmed vulnerabilities should be fixed privately when practical,
 then disclosed with release notes or an advisory once users have a reasonable
 upgrade path.
-

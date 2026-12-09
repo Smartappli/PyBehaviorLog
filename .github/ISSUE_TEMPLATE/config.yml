@@ -3,4 +3,3 @@ contact_links:
   - name: Security reports
     url: https://github.com/Smartappli/PyBehaviorLog/security
     about: Please follow SECURITY.md and avoid public exploit details.
-

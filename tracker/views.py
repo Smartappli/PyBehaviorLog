@@ -2081,9 +2081,7 @@ def _boris_native_category_config(project: Project) -> dict[str, dict]:
 
 def _boris_native_media_context(session: ObservationSession) -> BorisNativeMediaContext:
     media_paths = tuple(
-        path
-        for video in session.all_videos_ordered
-        if (path := _relative_media_path(video))
+        path for video in session.all_videos_ordered if (path := _relative_media_path(video))
     )
     image_paths = tuple(path for path in media_paths if _media_kind_from_name(path) == 'image')
     is_image_observation = (
@@ -2654,9 +2652,7 @@ def _boris_media_source_fields(session: ObservationSession) -> tuple[str, str, s
     ]
     if not media_paths:
         return 'Media file(s)', 'NA', 'NA', 'Not found'
-    source = '|'.join(
-        f'player #{index}:{path}' for index, path in enumerate(media_paths, start=1)
-    )
+    source = '|'.join(f'player #{index}:{path}' for index, path in enumerate(media_paths, start=1))
     duration = _session_media_duration_value(session)
     duration_token = ';'.join(
         _format_seconds_token(duration) if duration else 'NA' for _path in media_paths
@@ -2677,7 +2673,9 @@ def build_boris_tabular_event_rows(session: ObservationSession) -> tuple[list[st
         (event.modifiers.count() for event in ordered_events),
         default=0,
     )
-    variable_definitions = list(session.project.variable_definitions.order_by('sort_order', 'label'))
+    variable_definitions = list(
+        session.project.variable_definitions.order_by('sort_order', 'label')
+    )
     variable_values = {
         value.definition_id: value.value
         for value in session.variable_values.select_related('definition').all()
@@ -2730,9 +2728,7 @@ def build_boris_tabular_event_rows(session: ObservationSession) -> tuple[list[st
     rows: list[list] = []
     for event in ordered_events:
         subjects = [subject.name for subject in event.all_subjects_ordered] or ['']
-        modifiers = [
-            modifier.name for modifier in event.modifiers.order_by('sort_order', 'name')
-        ]
+        modifiers = [modifier.name for modifier in event.modifiers.order_by('sort_order', 'name')]
         modifier_values = modifiers + [''] * (max_modifiers - len(modifiers))
         frame_index = (
             event.frame_index
@@ -2764,7 +2760,9 @@ def build_boris_aggregated_event_rows(session: ObservationSession) -> tuple[list
     """Build a BORIS 9.x-style aggregated events table used by analysis plugins."""
     interval_rows = _build_event_interval_rows(session)
     max_modifiers = max((len(row['modifiers']) for row in interval_rows), default=0)
-    variable_definitions = list(session.project.variable_definitions.order_by('sort_order', 'label'))
+    variable_definitions = list(
+        session.project.variable_definitions.order_by('sort_order', 'label')
+    )
     variable_values = {
         value.definition_id: value.value
         for value in session.variable_values.select_related('definition').all()
@@ -2799,7 +2797,9 @@ def build_boris_aggregated_event_rows(session: ObservationSession) -> tuple[list
     ]
     duration = _session_media_duration_value(session)
     fps = _session_frame_rate_value(session)
-    media_name = session.primary_label if session.session_kind == ObservationSession.KIND_MEDIA else ''
+    media_name = (
+        session.primary_label if session.session_kind == ObservationSession.KIND_MEDIA else ''
+    )
     common = [
         session.title,
         session.recorded_at.isoformat(),
@@ -2853,7 +2853,9 @@ def build_feral_payload(session: ObservationSession) -> dict:
         behavior_to_index[behavior.name] = index
     fps = _session_frame_rate_value(session)
     duration = _session_media_duration_value(session)
-    video_name = _media_title_from_path(_relative_media_path(session.video) or session.primary_label)
+    video_name = _media_title_from_path(
+        _relative_media_path(session.video) or session.primary_label
+    )
     warnings = []
     labels: dict[str, list[int]] = {}
     if not fps or fps <= 0:
@@ -3834,7 +3836,9 @@ def _native_boris_event_items(
                 raw_event.get('event_kind') or raw_event.get('status') or raw_event.get('type')
             )
             time_value = raw_event.get('timestamp_seconds', raw_event.get('time'))
-            comment = raw_event.get('comment') or raw_event.get('note') or raw_event.get('remarks') or ''
+            comment = (
+                raw_event.get('comment') or raw_event.get('note') or raw_event.get('remarks') or ''
+            )
             frame_index = raw_event.get('frame_index') or raw_event.get('frame')
             image_path = raw_event.get('image_path') or raw_event.get('frame_file')
         elif isinstance(raw_event, list) and len(raw_event) >= 3:
@@ -3963,8 +3967,10 @@ def normalize_native_boris_project_payload(payload: dict) -> dict:
         if not isinstance(observation, dict):
             continue
         for raw_event in observation.get('events') or []:
-            modifier_source = raw_event.get('modifiers') if isinstance(raw_event, dict) else (
-                raw_event[3] if isinstance(raw_event, list) and len(raw_event) > 3 else ''
+            modifier_source = (
+                raw_event.get('modifiers')
+                if isinstance(raw_event, dict)
+                else (raw_event[3] if isinstance(raw_event, list) and len(raw_event) > 3 else '')
             )
             for modifier_name in _split_boris_modifier_tokens(modifier_source):
                 if modifier_name not in modifiers:
@@ -3979,7 +3985,9 @@ def normalize_native_boris_project_payload(payload: dict) -> dict:
         media_entries = _native_boris_media_entries(observation)
         media_paths = [item['path'] for item in media_entries]
         media_titles = [item['title'] for item in media_entries]
-        media_info = observation.get('media_info') if isinstance(observation.get('media_info'), dict) else {}
+        media_info = (
+            observation.get('media_info') if isinstance(observation.get('media_info'), dict) else {}
+        )
         observations.append(
             {
                 'title': str(observation_label),
@@ -4239,7 +4247,9 @@ def _extract_media_import_entries(item: dict) -> list[dict[str, str]]:
         key = (title, path)
         if title and key not in seen:
             seen.add(key)
-            unique_entries.append({'player': entry.get('player', '1'), 'title': title, 'path': path})
+            unique_entries.append(
+                {'player': entry.get('player', '1'), 'title': title, 'path': path}
+            )
     return unique_entries
 
 
@@ -4431,9 +4441,9 @@ def import_project_payload(
             synced_titles = _extract_media_labels(observation) or _extract_media_labels(
                 session_payload
             )
-            media_entries = _extract_media_import_entries(observation) or _extract_media_import_entries(
-                session_payload
-            )
+            media_entries = _extract_media_import_entries(
+                observation
+            ) or _extract_media_import_entries(session_payload)
             primary_label = synced_titles[0] if synced_titles else ''
             if not primary_label and media_entries:
                 primary_label = media_entries[0]['title']

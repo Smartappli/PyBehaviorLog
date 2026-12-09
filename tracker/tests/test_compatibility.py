@@ -456,12 +456,16 @@ class CompatibilityTests(TestCase):
         self.assertEqual(target_project.behaviors.count(), 2)
         self.assertEqual(target_project.categories.get(name='Activity').color, '#123456')
         self.assertEqual(target_project.subjects.get().name, 'Subject A')
-        self.assertTrue(VideoAsset.objects.filter(project=target_project, title='cam1.mp4').exists())
+        self.assertTrue(
+            VideoAsset.objects.filter(project=target_project, title='cam1.mp4').exists()
+        )
         imported_session = target_project.sessions.get(title='Observation 1')
         self.assertEqual(imported_session.session_kind, ObservationSession.KIND_MEDIA)
         self.assertEqual(imported_session.variable_values.get().value, 'Barn')
         imported_events = list(imported_session.events.order_by('timestamp_seconds'))
-        self.assertEqual([event.event_kind for event in imported_events], ['point', 'start', 'stop'])
+        self.assertEqual(
+            [event.event_kind for event in imported_events], ['point', 'start', 'stop']
+        )
         self.assertEqual(imported_events[0].modifiers.get().name, 'fast')
 
     def test_native_boris_image_observation_preserves_image_index_and_path(self):
@@ -659,15 +663,21 @@ class CompatibilityTests(TestCase):
         self.assertNotIn('observation time interval', payload7['observations']['Media Session'])
         self.assertEqual(len(payload7['observations']['Media Session']['events'][0]), 5)
         self.assertIn('scan_sampling_time', payload8['observations']['Media Session'])
-        self.assertEqual(payload8['observations']['Media Session']['observation time interval'], [0, 0])
+        self.assertEqual(
+            payload8['observations']['Media Session']['observation time interval'], [0, 0]
+        )
         self.assertNotIn('visualize_waveform', payload8['observations']['Media Session'])
         self.assertNotIn('media_creation_date_as_offset', payload8['observations']['Media Session'])
         self.assertNotIn('display', payload8['observations']['Media Session']['media_info'])
         self.assertEqual(payload8['observations']['Media Session']['events'][0][5], 38)
         self.assertIn('visualize_waveform', payload9['observations']['Media Session'])
-        self.assertEqual(payload9['observations']['Media Session']['observation time interval'], [0, 0])
+        self.assertEqual(
+            payload9['observations']['Media Session']['observation time interval'], [0, 0]
+        )
         self.assertFalse(payload9['observations']['Media Session']['media_creation_date_as_offset'])
-        self.assertEqual(payload9['observations']['Media Session']['media_scan_sampling_duration'], 0)
+        self.assertEqual(
+            payload9['observations']['Media Session']['media_scan_sampling_duration'], 0
+        )
         self.assertEqual(payload9['observations']['Media Session']['image_display_duration'], 1)
         self.assertEqual(
             payload9['observations']['Media Session']['media_info']['display'],
