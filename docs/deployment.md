@@ -30,6 +30,10 @@
    docker compose exec web python manage.py createsuperuser
    ```
 
+Compose generates a signing key in `.django-secret-key` in the project
+directory on first start. The workers reuse it after restarts. Set
+`DJANGO_SECRET_KEY` to supply a key from your deployment environment.
+
 ## Static files
 
 The entrypoint automatically runs:
@@ -56,7 +60,6 @@ coverage run manage.py test
 coverage report --fail-under=80
 pre-commit run --all-files
 ```
-
 
 ## Local ASGI run
 

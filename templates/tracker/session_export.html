@@ -1,0 +1,30 @@
+{% load l10n %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PyBehaviorLog session export</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #cbd5e1; padding: .45rem; text-align: left; }
+    thead { background: #f8fafc; }
+    caption { text-align: left; font-weight: 700; margin-bottom: .75rem; }
+  </style>
+</head>
+<body>
+  <h1>{{ session.title }}</h1>
+  <p>Project: {{ session.project.name }}</p>
+  <p>Observer: {{ session.observer.username|default:"-" }}</p>
+  <table>
+    <caption>Events</caption>
+    <thead><tr>
+      <th>Project</th><th>Session</th><th>Primary video</th><th>Synced videos</th>
+      <th>Observer</th><th>Category</th><th>Behavior</th><th>Mode</th><th>Kind</th>
+      <th>Time</th><th>Subjects</th><th>Modifiers</th><th>Comment</th><th>Created at</th>
+    </tr></thead>
+    <tbody>{% localize off %}{% for row in rows %}
+      <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+    {% endfor %}{% endlocalize %}</tbody>
+  </table>
+</body>
+</html>

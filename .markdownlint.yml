@@ -1,0 +1,5 @@
+MD013:
+  line_length: 80
+  # GFM table rows and literal commands must stay on one physical line.
+  tables: false
+  code_blocks: false

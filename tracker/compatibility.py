@@ -1,3 +1,5 @@
+"""Compare normalized observations and projects across exchange formats."""
+
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
@@ -230,6 +232,7 @@ def normalize_project_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def compare_project_payloads(expected: dict[str, Any], actual: dict[str, Any]) -> dict[str, Any]:
+    """Compare normalized project catalogs and observation titles after exchange."""
     expected_normalized = normalize_project_payload(expected)
     actual_normalized = normalize_project_payload(actual)
     mismatches = [

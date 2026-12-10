@@ -1,0 +1,6 @@
+[MAIN]
+django-settings-module=config.settings
+
+[DESIGN]
+# UserCreationForm supplies Django's built-in registration and validation mixins.
+ignored-parents=django.contrib.auth.forms.UserCreationForm

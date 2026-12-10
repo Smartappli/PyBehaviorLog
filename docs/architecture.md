@@ -2,7 +2,9 @@
 
 ## Application layers
 
-PyBehaviorLog is intentionally compact. The project keeps one main Django app, `tracker`, because the domain model is tightly connected and easier to understand without artificial fragmentation.
+PyBehaviorLog is intentionally compact. The project keeps one main Django app,
+`tracker` , because the domain model is tightly connected and easier to
+understand without artificial fragmentation.
 
 ### Core entities
 
@@ -11,10 +13,12 @@ PyBehaviorLog is intentionally compact. The project keeps one main Django app, `
 - **Subject / SubjectGroup**: who or what is being observed.
 - **ObservationTemplate**: reusable structure for new sessions.
 - **ObservationSession**: media-backed or live coding container.
-- **ObservationEvent**: point, start, or stop event with optional modifiers and subjects.
+- **ObservationEvent**: point, start, or stop event with optional modifiers and
+  subjects.
 - **SessionAnnotation**: free-form timestamped note.
 - **ObservationAuditLog**: review and coding traceability.
-- **ObservationVariableValue**: typed independent variables attached to sessions.
+- **ObservationVariableValue**: typed independent variables attached to
+  sessions.
 
 ## Execution model
 
@@ -22,21 +26,26 @@ The project is ASGI-first and is intended to run behind Granian:
 
 - Django application entry point: `config.asgi:application`
 - HTTP server: Granian
-- static and media files served locally in development, reverse-proxied in production
+- static and media files served locally in development, reverse-proxied in
+  production
 
 ## Data services
 
 ### PostgreSQL 18
 
-PostgreSQL is the recommended production database. The settings module enables psycopg 3 connection pooling when PostgreSQL is configured.
+PostgreSQL is the recommended production database. The settings module enables
+psycopg 3 connection pooling when PostgreSQL is configured.
 
 ### Redis 8
 
-Redis is used as the default cache backend in non-test environments. Tests fall back to `LocMemCache` to keep the test suite hermetic.
+Redis is used as the default cache backend in non-test environments. Tests fall
+back to `LocMemCache` to keep the test suite hermetic.
 
 ### Sessions
 
-Authentication sessions are stored in the database (`django.contrib.sessions.backends.db`) to avoid losing user sessions on cache eviction.
+Authentication sessions are stored in the database
+(`django.contrib.sessions.backends.db`) to avoid losing user sessions on cache
+eviction.
 
 ## Security defaults
 
@@ -55,4 +64,5 @@ The project enables:
 - `LOCALE_PATHS`
 - language switching through Django's built-in `set_language` endpoint
 
-This means the project is ready for broad locale support even if only part of the custom UI is translated today.
+This means the project is ready for broad locale support even if only part of
+the custom UI is translated today.

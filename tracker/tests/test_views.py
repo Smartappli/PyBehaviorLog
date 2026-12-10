@@ -1,15 +1,18 @@
+import csv
 import json
-from io import BytesIO
+from io import BytesIO, StringIO
 from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from tracker.models import (
     Behavior,
     KeyboardProfile,
+    ObservationEvent,
     ObservationSegment,
     ObservationSession,
     Project,
@@ -48,6 +51,40 @@ class ViewTests(TestCase):
             user=self.viewer,
             role=ProjectMembership.ROLE_VIEWER,
         )
+
+    def test_exports_preserve_literal_observation_text(self):
+        session = ObservationSession.objects.create(
+            project=self.project, observer=self.user, title='Field <A> & <B>'
+        )
+        self.behavior.name = '+Feeding'
+        self.behavior.save()
+        ObservationEvent.objects.create(
+            session=session, behavior=self.behavior, timestamp_seconds=2, comment='=Observation'
+        )
+
+        def download(name, **params):
+            return self.client.get(
+                reverse('tracker:session_export_' + name, args=[session.pk]), params
+            )
+
+        for fmt, delimiter in [('csv', ';'), ('tsv', '\t')]:
+            with self.subTest(fmt=fmt):
+                content = download(fmt).content.decode('utf-8-sig')
+                _, row = csv.reader(StringIO(content), delimiter=delimiter)
+                self.assertIn("'+Feeding", row)
+                self.assertIn("'=Observation", row)
+                self.assertIn('2.000', row)
+        html = download('html')
+        self.assertContains(html, 'Field &lt;A&gt; &amp; &lt;B&gt;')
+        workbook = load_workbook(BytesIO(download('xlsx').content))
+        with self.subTest(fmt='xlsx'):
+            cells = {c.value: c.data_type for c in workbook.worksheets[0][2]}
+            self.assertEqual(cells['=Observation'], 's')
+        workbook.close()
+        default = download('binary_table_tsv').content
+        self.assertIn(b"'+Feeding", default.splitlines()[0])
+        for invalid in ('NaN', 'Infinity', 'invalid'):
+            self.assertEqual(download('binary_table_tsv', step=invalid).content, default)
 
     def test_home_requires_login(self):
         anon = Client()

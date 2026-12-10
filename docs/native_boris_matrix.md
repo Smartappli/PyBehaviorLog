@@ -70,7 +70,7 @@ all native export profiles and varies optional fields by target profile.
 | time | Accepted | Yes | Yes | Yes | Seconds as float. |
 | subject | Accepted | Yes | Yes | Yes | Empty string when no subject is assigned. |
 | behavior | Accepted | Yes | Yes | Yes | Behavior name/code. |
-| modifiers | Accepted | Yes | Yes | Yes | `|`-joined modifier names on export. |
+| modifiers | Accepted | Yes | Yes | Yes | Pipe-separated modifier names on export. |
 | comment | Accepted | Yes | Yes | Yes | Event comment. |
 | frame index | Accepted | No | Yes | Yes | Added for media events when stored. |
 | image index | Accepted | Image events only | Image events only | Image events only | Preserved as PyBehaviorLog `frame_index`. |
@@ -92,5 +92,6 @@ all native export profiles and varies optional fields by target profile.
 - Add real BORIS-authored gold files for BORIS 7, BORIS 8, and BORIS 9.12.1.
 - Validate generated `.boris` files by opening them in BORIS 9.12.1 and checking
   whether BORIS rewrites or warns about any fields.
-- Add multi-player media and external data plot fixtures before claiming coverage
+- Add multi-player media and external data plot fixtures before claiming
+  coverage
   for those BORIS features.
