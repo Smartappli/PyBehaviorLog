@@ -98,10 +98,10 @@ def event_create_api(request, pk: int):
     timestamp_seconds = _decimal(payload.get('timestamp_seconds'), default='0')
     modifier_ids = payload.get('modifier_ids') or []
     subject_ids = payload.get('subject_ids') or []
-    try:
-        modifiers, subjects = _event_participants(session.project, modifier_ids, subject_ids)
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
+    participants = _event_participants(session.project, modifier_ids, subject_ids)
+    if isinstance(participants, JsonResponse):
+        return participants
+    modifiers, subjects = participants
 
     event = ObservationEvent.objects.create(
         session=session,
@@ -162,10 +162,10 @@ def event_update_api(request, pk: int):
         list(event.subjects.values_list('id', flat=True))
         or ([event.subject_id] if event.subject_id else []),
     )
-    try:
-        modifiers, subjects = _event_participants(session.project, modifier_ids, subject_ids)
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
+    participants = _event_participants(session.project, modifier_ids, subject_ids)
+    if isinstance(participants, JsonResponse):
+        return participants
+    modifiers, subjects = participants
 
     explicit_kind = payload.get('event_kind', event.event_kind)
     if behavior.mode == Behavior.MODE_POINT:
@@ -398,16 +398,17 @@ def annotation_delete_api(request, pk: int):
     return JsonResponse({'ok': True})
 
 
-def _event_participants(project, modifier_ids, subject_ids):
+def _event_participants(project, modifier_ids, subject_ids) -> tuple[list, list] | JsonResponse:
+    """Resolve project-scoped IDs or return a validation message for the player."""
     if not isinstance(modifier_ids, list):
-        raise ValueError(_('modifier_ids must be a list.'))
+        return JsonResponse({'error': _('modifier_ids must be a list.')}, status=400)
     if not isinstance(subject_ids, list):
-        raise ValueError(_('subject_ids must be a list.'))
+        return JsonResponse({'error': _('subject_ids must be a list.')}, status=400)
     try:
         normalized_modifier_ids = [int(value) for value in modifier_ids]
         normalized_subject_ids = [int(value) for value in subject_ids]
-    except (TypeError, ValueError) as exc:
-        raise ValueError(_('Invalid modifier_ids or subject_ids.')) from exc
+    except (TypeError, ValueError):
+        return JsonResponse({'error': _('Invalid modifier_ids or subject_ids.')}, status=400)
     modifiers = list(Modifier.objects.filter(project=project, pk__in=normalized_modifier_ids))
     subjects = list(
         Subject.objects.filter(project=project, pk__in=normalized_subject_ids).prefetch_related(
@@ -415,7 +416,7 @@ def _event_participants(project, modifier_ids, subject_ids):
         )
     )
     if {modifier.pk for modifier in modifiers} != set(normalized_modifier_ids):
-        raise ValueError(_('One or more modifiers are invalid.'))
+        return JsonResponse({'error': _('One or more modifiers are invalid.')}, status=400)
     if {subject.pk for subject in subjects} != set(normalized_subject_ids):
-        raise ValueError(_('One or more subjects are invalid.'))
+        return JsonResponse({'error': _('One or more subjects are invalid.')}, status=400)
     return modifiers, subjects
