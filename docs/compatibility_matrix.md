@@ -70,4 +70,5 @@ Add gold files under `tracker/tests/fixtures/` and validate each family through:
 2. Persist to the Django model.
 3. Export through the target profile.
 4. Re-import the export.
-5. Compare normalized events, subjects, modifiers, variables, annotations, media paths, and timings.
+5. Compare normalized events, subjects, modifiers, variables, annotations, media
+   paths, and timings.

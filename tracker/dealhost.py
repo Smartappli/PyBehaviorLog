@@ -1,3 +1,5 @@
+"""Resolve Dealhost routing, SDK configuration and deployment metadata."""
+
 from __future__ import annotations
 
 import importlib
@@ -42,6 +44,7 @@ def _origin_from_value(value: str) -> str:
 
 
 def dealhost_hosts_from_env(environ: dict[str, str]) -> list[str]:
+    """Collect unique allowed hostnames from the Dealhost environment."""
     values: list[str] = []
     for name in (
         'DEALHOST_ALLOWED_HOSTS',
@@ -60,6 +63,7 @@ def dealhost_hosts_from_env(environ: dict[str, str]) -> list[str]:
 
 
 def dealhost_origins_from_env(environ: dict[str, str]) -> list[str]:
+    """Collect trusted HTTP origins for Dealhost requests."""
     values: list[str] = []
     for name in (
         'DEALHOST_CSRF_TRUSTED_ORIGINS',
@@ -79,6 +83,7 @@ def dealhost_origins_from_env(environ: dict[str, str]) -> list[str]:
 
 
 def dealhost_sdk_module_name(environ: dict[str, str]) -> str:
+    """Return the deployment's configured SDK module name."""
     return (
         _env_value(environ, DEALHOST_SDK_ENV, DEFAULT_DEALHOST_SDK_MODULE)
         or DEFAULT_DEALHOST_SDK_MODULE
@@ -86,6 +91,7 @@ def dealhost_sdk_module_name(environ: dict[str, str]) -> str:
 
 
 def load_dealhost_sdk(module_name: str = DEFAULT_DEALHOST_SDK_MODULE):
+    """Import the configured SDK and report an unavailable installation."""
     try:
         return importlib.import_module(module_name)
     except ModuleNotFoundError as exc:
@@ -101,6 +107,7 @@ def load_dealhost_sdk(module_name: str = DEFAULT_DEALHOST_SDK_MODULE):
 
 
 def dealhost_sdk_status(environ: dict[str, str]) -> dict[str, object]:
+    """Describe the configured SDK and whether Python can locate it."""
     module_name = dealhost_sdk_module_name(environ)
     status: dict[str, object] = {
         'module': module_name,
@@ -122,6 +129,7 @@ def dealhost_sdk_status(environ: dict[str, str]) -> dict[str, object]:
 
 
 def build_dealhost_runtime_manifest(environ: dict[str, str]) -> dict[str, object]:
+    """Describe the runtime, routes and SDK configuration for deployment."""
     return {
         'profile': 'dealhost-container',
         'enabled': _env_value(environ, 'DEALHOST_ENABLED').lower() in {'1', 'true', 'yes', 'on'},

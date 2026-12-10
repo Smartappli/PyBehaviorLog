@@ -1,3 +1,5 @@
+"""Map project, player, review and exchange URLs to Django views."""
+
 from django.urls import path
 
 from . import views

@@ -18,6 +18,8 @@ from django.utils.translation import gettext_lazy as _
 
 from tracker.dealhost import dealhost_hosts_from_env, dealhost_origins_from_env
 
+from .signing import signing_key
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -63,6 +65,7 @@ def unique_list(items: list[str]) -> list[str]:
 
 
 def sqlite_database_config() -> dict[str, object]:
+    """Point the development database at the installation's SQLite file."""
     return {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
@@ -70,6 +73,7 @@ def sqlite_database_config() -> dict[str, object]:
 
 
 def postgres_settings_from_url(database_url: str) -> dict[str, object]:
+    """Read connection settings from a PostgreSQL URL and environment defaults."""
     parsed = urlparse(database_url)
     name = parsed.path.lstrip('/') or env('POSTGRES_DB') or env('DB_NAME')
     return {
@@ -82,6 +86,7 @@ def postgres_settings_from_url(database_url: str) -> dict[str, object]:
 
 
 def postgres_settings_from_env(db_name: str | None) -> dict[str, object]:
+    """Resolve PostgreSQL connection settings from the deployment environment."""
     name = db_name or 'pybehaviorlog'
     return {
         'NAME': name,
@@ -93,6 +98,7 @@ def postgres_settings_from_env(db_name: str | None) -> dict[str, object]:
 
 
 def postgres_pool_config() -> bool | dict[str, int]:
+    """Return the default pool policy or explicit size and timeout settings."""
     if env_bool('POSTGRES_POOL_DEFAULTS', False):
         return True
     return {
@@ -130,20 +136,14 @@ def build_database_config() -> dict[str, object]:
     }
 
 
-DEFAULT_SECRET_KEY = 'django-insecure-pybehaviorlog-0-8-change-me'  # nosec B105
-SECRET_KEY = env('DJANGO_SECRET_KEY', DEFAULT_SECRET_KEY)
 DEBUG = env_bool('DJANGO_DEBUG', True)
+SECRET_KEY = signing_key(BASE_DIR, debug=DEBUG)
 ALLOWED_HOSTS = unique_list(
     env_list('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost') + dealhost_hosts_from_env(os.environ)
 )
 CSRF_TRUSTED_ORIGINS = unique_list(
     env_list('DJANGO_CSRF_TRUSTED_ORIGINS') + dealhost_origins_from_env(os.environ)
 )
-
-if not DEBUG and SECRET_KEY == DEFAULT_SECRET_KEY:
-    raise ImproperlyConfigured(
-        'DJANGO_SECRET_KEY must be set to a unique non-default value when DJANGO_DEBUG=0.'
-    )
 
 if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured(

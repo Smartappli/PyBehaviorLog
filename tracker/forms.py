@@ -1,3 +1,5 @@
+"""Validate project setup, observation inputs and review actions."""
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
@@ -26,15 +28,23 @@ SORT_ORDER_LABEL = _('Sort order')
 
 
 class SignUpForm(UserCreationForm):
+    """Create a user account with the fields offered by the registration page."""
+
     email = forms.EmailField(required=False, label=_('Email'))
 
     class Meta:
+        """Choose the editable fields for user records."""
+
         model = User
         fields = ['username', 'email', 'password1', 'password2']
 
 
 class ProjectForm(forms.ModelForm):
+    """Edit project fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for project records."""
+
         model = Project
         fields = ['name', 'description']
         widgets = {'description': forms.Textarea(attrs={'rows': 4})}
@@ -42,7 +52,11 @@ class ProjectForm(forms.ModelForm):
 
 
 class ProjectSettingsForm(forms.ModelForm):
+    """Edit project settings fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for project records."""
+
         model = Project
         fields = ['name', 'description']
         widgets = {'description': forms.Textarea(attrs={'rows': 4})}
@@ -50,6 +64,8 @@ class ProjectSettingsForm(forms.ModelForm):
 
 
 class ProjectImportCreateForm(forms.Form):
+    """Validate a new project's name and the file used to populate it."""
+
     name = forms.CharField(
         max_length=200,
         label=_('Project name'),
@@ -80,6 +96,8 @@ class ProjectImportCreateForm(forms.Form):
 
 
 class ProjectCloneForm(forms.Form):
+    """Select the name and resources to copy to a new project."""
+
     name = forms.CharField(max_length=200, label=_('Cloned project name'))
     description = forms.CharField(
         required=False,
@@ -99,7 +117,11 @@ class ProjectCloneForm(forms.Form):
 
 
 class ProjectMembershipForm(forms.ModelForm):
+    """Edit project membership fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for project membership records."""
+
         model = ProjectMembership
         fields = ['user', 'role']
         labels = {'user': _('User'), 'role': _('Role')}
@@ -117,7 +139,11 @@ class ProjectMembershipForm(forms.ModelForm):
 
 
 class KeyboardProfileForm(forms.ModelForm):
+    """Edit keyboard profile fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for keyboard profile records."""
+
         model = KeyboardProfile
         fields = ['name', 'description', 'is_default']
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
@@ -129,6 +155,8 @@ class KeyboardProfileForm(forms.ModelForm):
 
 
 class EthogramImportForm(forms.Form):
+    """Select an ethogram file and its replacement policy."""
+
     file = forms.FileField(
         label=_('File'),
         help_text=_(
@@ -143,6 +171,8 @@ class EthogramImportForm(forms.Form):
 
 
 class ProjectBORISImportForm(forms.Form):
+    """Choose a BORIS file and which observations to import."""
+
     file = forms.FileField(
         label=_('File'),
         help_text=_(
@@ -165,6 +195,8 @@ class ProjectBORISImportForm(forms.Form):
 
 
 class SessionImportForm(forms.Form):
+    """Select an observation file and its import options."""
+
     file = forms.FileField(
         label=_('File'),
         help_text=_(
@@ -178,7 +210,11 @@ class SessionImportForm(forms.Form):
 
 
 class BehaviorCategoryForm(forms.ModelForm):
+    """Edit behavior category fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for behavior category records."""
+
         model = BehaviorCategory
         fields = ['name', 'color', 'sort_order']
         widgets = {'color': forms.TextInput(attrs={'type': 'color'})}
@@ -186,7 +222,11 @@ class BehaviorCategoryForm(forms.ModelForm):
 
 
 class ModifierForm(forms.ModelForm):
+    """Edit modifier fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for modifier records."""
+
         model = Modifier
         fields = ['name', 'description', 'key_binding', 'sort_order']
         widgets = {
@@ -201,11 +241,16 @@ class ModifierForm(forms.ModelForm):
         }
 
     def clean_key_binding(self):
+        """Normalize the submitted keyboard shortcut to uppercase."""
         return self.cleaned_data['key_binding'].upper()
 
 
 class SubjectGroupForm(forms.ModelForm):
+    """Edit subject group fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for subject group records."""
+
         model = SubjectGroup
         fields = ['name', 'description', 'color', 'sort_order']
         widgets = {
@@ -221,7 +266,11 @@ class SubjectGroupForm(forms.ModelForm):
 
 
 class SubjectForm(forms.ModelForm):
+    """Edit subject fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for subject records."""
+
         model = Subject
         fields = ['name', 'description', 'groups', 'key_binding', 'color', 'sort_order']
         widgets = {
@@ -247,11 +296,16 @@ class SubjectForm(forms.ModelForm):
             self.fields['groups'].queryset = project.subject_groups.order_by('sort_order', 'name')
 
     def clean_key_binding(self):
+        """Normalize the submitted keyboard shortcut to uppercase."""
         return (self.cleaned_data.get('key_binding') or '').upper()
 
 
 class IndependentVariableDefinitionForm(forms.ModelForm):
+    """Edit independent variable definition fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for independent variable definition records."""
+
         model = IndependentVariableDefinition
         fields = ['label', 'description', 'value_type', 'set_values', 'default_value', 'sort_order']
         widgets = {
@@ -270,7 +324,11 @@ class IndependentVariableDefinitionForm(forms.ModelForm):
 
 
 class BehaviorForm(forms.ModelForm):
+    """Edit behavior fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for behavior records."""
+
         model = Behavior
         fields = ['category', 'name', 'description', 'key_binding', 'color', 'mode', 'sort_order']
         widgets = {
@@ -295,11 +353,16 @@ class BehaviorForm(forms.ModelForm):
             self.fields['category'].queryset = project.categories.all()
 
     def clean_key_binding(self):
+        """Normalize the submitted keyboard shortcut to uppercase."""
         return self.cleaned_data['key_binding'].upper()
 
 
 class ObservationTemplateForm(forms.ModelForm):
+    """Edit observation template fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for observation template records."""
+
         model = ObservationTemplate
         fields = [
             'name',
@@ -342,7 +405,11 @@ class ObservationTemplateForm(forms.ModelForm):
 
 
 class VideoAssetForm(forms.ModelForm):
+    """Edit video asset fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for video asset records."""
+
         model = VideoAsset
         fields = ['title', 'file', 'notes']
         widgets = {'notes': forms.Textarea(attrs={'rows': 4})}
@@ -355,7 +422,11 @@ class VideoAssetForm(forms.ModelForm):
 
 
 class ObservationSegmentForm(forms.ModelForm):
+    """Edit observation segment fields for the current project."""
+
     class Meta:
+        """Choose the editable fields for observation segment records."""
+
         model = ObservationSegment
         fields = [
             'title',
@@ -389,6 +460,7 @@ class ObservationSegmentForm(forms.ModelForm):
         self.fields['reviewer'].queryset = queryset
 
     def clean(self):
+        """Validate the segment end against its start time."""
         cleaned = super().clean()
         start = cleaned.get('start_seconds')
         end = cleaned.get('end_seconds')
@@ -400,6 +472,8 @@ class ObservationSegmentForm(forms.ModelForm):
 
 
 class ObservationSessionForm(forms.ModelForm):
+    """Edit observation session fields for the current project."""
+
     additional_videos = forms.ModelMultipleChoiceField(
         queryset=VideoAsset.objects.none(),
         required=False,
@@ -409,6 +483,8 @@ class ObservationSessionForm(forms.ModelForm):
     )
 
     class Meta:
+        """Choose the editable fields for observation session records."""
+
         model = ObservationSession
         fields = [
             'template',
@@ -516,6 +592,7 @@ class ObservationSessionForm(forms.ModelForm):
                 self.initial['recorded_at'] = self.instance.recorded_at.strftime('%Y-%m-%dT%H:%M')
 
     def clean(self):
+        """Validate the title and media requirements for the selected session type."""
         cleaned_data = super().clean()
         session_kind = cleaned_data.get('session_kind')
         video = cleaned_data.get('video')
@@ -531,6 +608,7 @@ class ObservationSessionForm(forms.ModelForm):
         return cleaned_data
 
     def save_variable_values(self, session):
+        """Persist cleaned independent variable values for the observation."""
         if not self.project:
             return
         for definition in self.variable_definitions:
@@ -548,4 +626,6 @@ class ObservationSessionForm(forms.ModelForm):
 
 
 class DeleteConfirmForm(forms.Form):
+    """Require explicit confirmation of a deletion."""
+
     confirm = forms.BooleanField(label=_('I confirm the deletion'))

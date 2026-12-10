@@ -1,3 +1,5 @@
+"""Store project resources, observation data and review history."""
+
 from __future__ import annotations
 
 from django.conf import settings
@@ -9,6 +11,8 @@ from django.utils.translation import gettext_lazy as _
 
 
 class Project(models.Model):
+    """An observation workspace with its owner, collaborators and coding resources."""
+
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -24,6 +28,8 @@ class Project(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by name and enforce project constraints."""
+
         ordering = ['name']
         constraints = [
             models.UniqueConstraint(fields=['owner', 'name'], name='unique_project_name_per_owner'),
@@ -33,6 +39,7 @@ class Project(models.Model):
         return self.name
 
     def get_absolute_url(self):
+        """Return the URL of the project detail page."""
         return reverse('tracker:project_detail', args=[self.pk])
 
     def role_for_user(self, user) -> str | None:
@@ -49,15 +56,18 @@ class Project(models.Model):
         return None
 
     def can_view(self, user) -> bool:
+        """Return whether the user has access to this project."""
         return self.role_for_user(user) is not None
 
     def can_edit(self, user) -> bool:
+        """Return whether the user's project role permits editing."""
         return self.role_for_user(user) in {
             ProjectMembership.ROLE_OWNER,
             ProjectMembership.ROLE_EDITOR,
         }
 
     def can_review(self, user) -> bool:
+        """Return whether the user may review observations in this project."""
         return self.role_for_user(user) in {
             ProjectMembership.ROLE_OWNER,
             ProjectMembership.ROLE_EDITOR,
@@ -65,6 +75,7 @@ class Project(models.Model):
         }
 
     def can_manage_members(self, user) -> bool:
+        """Return whether the user may change project membership."""
         return self.role_for_user(user) == ProjectMembership.ROLE_OWNER
 
 
@@ -93,6 +104,8 @@ class ProjectMembership(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Order records by project  name, user  username and enforce project constraints."""
+
         ordering = ['project__name', 'user__username']
         constraints = [
             models.UniqueConstraint(
@@ -119,6 +132,8 @@ class KeyboardProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Order records by name and enforce project constraints."""
+
         ordering = ['name']
         constraints = [
             models.UniqueConstraint(
@@ -131,8 +146,11 @@ class KeyboardProfile(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
+        """Normalize shortcut mappings and enforce one default profile per project."""
         for attribute in ('behavior_bindings', 'modifier_bindings', 'subject_bindings'):
-            payload = getattr(self, attribute) or {}
+            payload = getattr(self, attribute)
+            if not isinstance(payload, dict):
+                payload = {}
             cleaned = {
                 str(key): (str(value).upper()[:1] if value else '')
                 for key, value in payload.items()
@@ -147,12 +165,16 @@ class KeyboardProfile(models.Model):
 
 
 class BehaviorCategory(models.Model):
+    """A named category grouping behaviors in one project."""
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='categories')
     name = models.CharField(max_length=120)
     color = models.CharField(max_length=7, default='#0f766e')
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, name and enforce project constraints."""
+
         ordering = ['sort_order', 'name']
         constraints = [
             models.UniqueConstraint(
@@ -165,6 +187,8 @@ class BehaviorCategory(models.Model):
 
 
 class Modifier(models.Model):
+    """A project-specific qualifier that can be attached to a coded event."""
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='modifiers')
     name = models.CharField(max_length=120)
     description = models.CharField(max_length=255, blank=True)
@@ -172,6 +196,8 @@ class Modifier(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, name and enforce project constraints."""
+
         ordering = ['sort_order', 'name']
         constraints = [
             models.UniqueConstraint(
@@ -186,11 +212,14 @@ class Modifier(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
+        """Normalize the keyboard shortcut before saving the modifier."""
         self.key_binding = self.key_binding.upper()
         super().save(*args, **kwargs)
 
 
 class SubjectGroup(models.Model):
+    """A project-defined group of observation subjects."""
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='subject_groups')
     name = models.CharField(max_length=120)
     description = models.CharField(max_length=255, blank=True)
@@ -198,6 +227,8 @@ class SubjectGroup(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, name and enforce project constraints."""
+
         ordering = ['sort_order', 'name']
         constraints = [
             models.UniqueConstraint(
@@ -210,6 +241,8 @@ class SubjectGroup(models.Model):
 
 
 class Subject(models.Model):
+    """An individual available for focal coding in the project."""
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='subjects')
     groups = models.ManyToManyField(SubjectGroup, blank=True, related_name='subjects')
     name = models.CharField(max_length=120)
@@ -219,6 +252,8 @@ class Subject(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, name and enforce project constraints."""
+
         ordering = ['sort_order', 'name']
         constraints = [
             models.UniqueConstraint(
@@ -230,11 +265,14 @@ class Subject(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
+        """Normalize the keyboard shortcut before saving the subject."""
         self.key_binding = (self.key_binding or '').upper()
         super().save(*args, **kwargs)
 
 
 class IndependentVariableDefinition(models.Model):
+    """The name, data type and options of a project observation variable."""
+
     TYPE_TEXT = 'text'
     TYPE_LONGTEXT = 'longtext'
     TYPE_NUMERIC = 'numeric'
@@ -263,6 +301,8 @@ class IndependentVariableDefinition(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, label and enforce project constraints."""
+
         ordering = ['sort_order', 'label']
         constraints = [
             models.UniqueConstraint(
@@ -275,12 +315,15 @@ class IndependentVariableDefinition(models.Model):
 
     @property
     def value_options(self) -> list[str]:
+        """Return the nonempty choices available for a set-valued variable."""
         if self.value_type != self.TYPE_SET:
             return []
         return [item.strip() for item in self.set_values.split(',') if item.strip()]
 
 
 class Behavior(models.Model):
+    """A point or state behavior available in a project's coding vocabulary."""
+
     MODE_POINT = 'point'
     MODE_STATE = 'state'
     MODE_CHOICES = [
@@ -304,6 +347,8 @@ class Behavior(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, name and enforce project constraints."""
+
         ordering = ['sort_order', 'name']
         constraints = [
             models.UniqueConstraint(
@@ -318,11 +363,14 @@ class Behavior(models.Model):
         return f'{self.project.name} - {self.name}'
 
     def save(self, *args, **kwargs):
+        """Normalize the keyboard shortcut before saving the behavior."""
         self.key_binding = self.key_binding.upper()
         super().save(*args, **kwargs)
 
 
 class ObservationTemplate(models.Model):
+    """Reusable selections and defaults for new project observations."""
+
     project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name='observation_templates'
     )
@@ -340,6 +388,8 @@ class ObservationTemplate(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by name and enforce project constraints."""
+
         ordering = ['name']
         constraints = [
             models.UniqueConstraint(
@@ -352,6 +402,8 @@ class ObservationTemplate(models.Model):
 
 
 class VideoAsset(models.Model):
+    """A media file registered in a project's library."""
+
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='videos')
     title = models.CharField(max_length=200)
     file = models.FileField(upload_to='videos/')
@@ -359,6 +411,8 @@ class VideoAsset(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by title, -uploaded at and enforce project constraints."""
+
         ordering = ['title', '-uploaded_at']
         constraints = [
             models.UniqueConstraint(
@@ -371,6 +425,8 @@ class VideoAsset(models.Model):
 
 
 class ObservationSession(models.Model):
+    """A live or media-backed observation and its review state."""
+
     KIND_MEDIA = 'media'
     KIND_LIVE = 'live'
     KIND_CHOICES = [
@@ -449,16 +505,20 @@ class ObservationSession(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by -created at."""
+
         ordering = ['-created_at']
 
     def __str__(self) -> str:
         return self.title
 
     def get_absolute_url(self):
+        """Return the URL of the observation player."""
         return reverse('tracker:session_player', args=[self.pk])
 
     @property
     def all_videos_ordered(self):
+        """Return the primary video and its ordered synchronized videos."""
         links = list(self.video_links.select_related('video').order_by('sort_order', 'pk'))
         if links:
             return [link.video for link in links if link.video_id]
@@ -466,22 +526,27 @@ class ObservationSession(models.Model):
 
     @property
     def primary_label(self) -> str:
+        """Return the display label for the session's primary observation source."""
         if self.session_kind == self.KIND_LIVE:
             return 'LIVE'
         return self.video.title if self.video_id else 'No media'
 
     @property
     def effective_keyboard_profile(self):
+        """Resolve the keyboard profile used by the observation player."""
         if self.keyboard_profile_id:
             return self.keyboard_profile
         return self.project.keyboard_profiles.filter(is_default=True).first()
 
     @property
     def is_locked_for_coding(self) -> bool:
+        """Return whether the workflow prevents further coding."""
         return self.workflow_status == self.STATUS_LOCKED
 
 
 class ObservationVariableValue(models.Model):
+    """The value recorded for one independent variable during a session."""
+
     session = models.ForeignKey(
         ObservationSession, on_delete=models.CASCADE, related_name='variable_values'
     )
@@ -491,6 +556,8 @@ class ObservationVariableValue(models.Model):
     value = models.CharField(max_length=255, blank=True)
 
     class Meta:
+        """Order records by definition  sort order, definition  label and enforce project constraints."""
+
         ordering = ['definition__sort_order', 'definition__label']
         constraints = [
             models.UniqueConstraint(
@@ -503,6 +570,8 @@ class ObservationVariableValue(models.Model):
 
 
 class SessionVideoLink(models.Model):
+    """The playback order of an additional video in a session."""
+
     session = models.ForeignKey(
         ObservationSession, on_delete=models.CASCADE, related_name='video_links'
     )
@@ -510,6 +579,8 @@ class SessionVideoLink(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """Order records by sort order, pk and enforce project constraints."""
+
         ordering = ['sort_order', 'pk']
         constraints = [
             models.UniqueConstraint(fields=['session', 'video'], name='unique_video_per_session'),
@@ -520,6 +591,8 @@ class SessionVideoLink(models.Model):
 
 
 class ObservationSegment(models.Model):
+    """A time range with assignment and review status."""
+
     STATUS_TODO = 'todo'
     STATUS_IN_PROGRESS = 'in_progress'
     STATUS_DONE = 'done'
@@ -555,6 +628,8 @@ class ObservationSegment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Order records by start seconds, end seconds, pk."""
+
         ordering = ['start_seconds', 'end_seconds', 'pk']
 
     def __str__(self) -> str:
@@ -562,10 +637,13 @@ class ObservationSegment(models.Model):
 
     @property
     def duration_seconds(self) -> float:
+        """Return the length of the segment in seconds."""
         return round(float(self.end_seconds - self.start_seconds), 3)
 
 
 class ObservationEvent(models.Model):
+    """A timestamped point or state transition for a coded behavior."""
+
     KIND_POINT = 'point'
     KIND_START = 'start'
     KIND_STOP = 'stop'
@@ -593,6 +671,8 @@ class ObservationEvent(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by timestamp seconds, pk."""
+
         ordering = ['timestamp_seconds', 'pk']
 
     def __str__(self) -> str:
@@ -600,12 +680,14 @@ class ObservationEvent(models.Model):
 
     @property
     def modifiers_display(self) -> str:
+        """Join the event's modifier labels for display and export."""
         return ', '.join(
             self.modifiers.order_by('sort_order', 'name').values_list('name', flat=True)
         )
 
     @property
     def all_subjects_ordered(self) -> list[Subject]:
+        """Collect the event's subjects in display order."""
         subjects = list(self.subjects.order_by('sort_order', 'name'))
         if subjects:
             return subjects
@@ -613,10 +695,13 @@ class ObservationEvent(models.Model):
 
     @property
     def subjects_display(self) -> str:
+        """Join the subject names shown for this event."""
         return ', '.join(subject.name for subject in self.all_subjects_ordered)
 
 
 class SessionAnnotation(models.Model):
+    """A timestamped note attached to an observation."""
+
     session = models.ForeignKey(
         ObservationSession, on_delete=models.CASCADE, related_name='annotations'
     )
@@ -634,6 +719,8 @@ class SessionAnnotation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by timestamp seconds, pk."""
+
         ordering = ['timestamp_seconds', 'pk']
 
     def __str__(self) -> str:
@@ -641,6 +728,8 @@ class SessionAnnotation(models.Model):
 
 
 class ObservationAuditLog(models.Model):
+    """An attributed record of a change to an observation."""
+
     TARGET_EVENT = 'event'
     TARGET_ANNOTATION = 'annotation'
     TARGET_SESSION = 'session'
@@ -687,6 +776,8 @@ class ObservationAuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Order records by -created at, -pk."""
+
         ordering = ['-created_at', '-pk']
 
     def __str__(self) -> str:

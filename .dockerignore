@@ -23,5 +23,6 @@ licenses-report.md
 !.env.example
 
 db.sqlite3
+.django-secret-key
 media/
 staticfiles/

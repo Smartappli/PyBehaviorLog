@@ -1,11 +1,13 @@
 # FAO language review package for PyBehaviorLog 0.9.1
 
-This document is a preparation pack for native review of the six supported FAO languages:
+This document is a preparation pack for native review of the six supported FAO
+languages:
 English, Arabic, Chinese (Simplified), Spanish, French, and Russian.
 
 ## Scope
 
-The application already contains translation catalogs for the core user interface.
+The application already contains translation catalogs for the core user
+interface.
 Version 0.9 adds new user-facing strings in the following areas:
 
 - BORIS project import
@@ -37,13 +39,17 @@ For each language, validate:
 
 ## Suggested reviewer process
 
-1. Open the home page, a project detail page, analytics, and a session player page.
+1. Open the home page, a project detail page, analytics, and a session player
+   page.
 2. Switch through each supported language.
 3. Trigger at least one import warning and one review workflow action.
-4. Record wording issues directly in the corresponding `locale/*/LC_MESSAGES/django.po` file.
-5. Recompile messages with `django-admin compilemessages` after each review batch.
+4. Record wording issues directly in the corresponding
+   `locale/*/LC_MESSAGES/django.po` file.
+5. Recompile messages with `django-admin compilemessages` after each review
+   batch.
 
 ## Important note
 
-This document does not claim that native proofreading has already been completed.
+This document does not claim that native proofreading has already been
+completed.
 It is a structured handoff to make that review efficient and reproducible.

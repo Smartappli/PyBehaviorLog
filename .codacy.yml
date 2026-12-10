@@ -1,4 +1,25 @@
 ---
+engines:
+  # These are dependency manifests. OSV and Trivy still receive them.
+  ruff:
+    exclude_paths: &python_manifests
+      - "uv.lock"
+      - "requirements*.txt"
+      - "requirements*.in"
+  pylintpython3:
+    exclude_paths: *python_manifests
+  prospector:
+    exclude_paths: *python_manifests
+  # The legacy engine can check the management entry point. The Django packages
+  # use modern Python syntax and are covered in full by pylintpython3.
+  pylint:
+    python_version: 3
+    exclude_paths:
+      - "config/**"
+      - "tracker/**"
+      - "uv.lock"
+      - "requirements*.txt"
+      - "requirements*.in"
 exclude_paths:
   - "tracker/tests/**"
   - "tracker/migrations/**"

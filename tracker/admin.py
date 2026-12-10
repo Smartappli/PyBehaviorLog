@@ -1,3 +1,5 @@
+"""Configure Django administration for projects and observations."""
+
 from django.contrib import admin
 
 from .models import (
@@ -24,6 +26,8 @@ from .models import (
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
+    """List project records by name, owner, created at."""
+
     list_display = ('name', 'owner', 'created_at')
     search_fields = ('name', 'owner__username')
     filter_horizontal = ('collaborators',)
@@ -31,6 +35,8 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(ProjectMembership)
 class ProjectMembershipAdmin(admin.ModelAdmin):
+    """List project membership records by project, user, role."""
+
     list_display = ('project', 'user', 'role', 'created_at')
     list_filter = ('role', 'project')
     search_fields = ('project__name', 'user__username')
@@ -38,6 +44,8 @@ class ProjectMembershipAdmin(admin.ModelAdmin):
 
 @admin.register(KeyboardProfile)
 class KeyboardProfileAdmin(admin.ModelAdmin):
+    """List keyboard profile records by name, project, is default."""
+
     list_display = ('name', 'project', 'is_default', 'updated_at')
     list_filter = ('project', 'is_default')
     search_fields = ('name', 'description')
@@ -45,6 +53,8 @@ class KeyboardProfileAdmin(admin.ModelAdmin):
 
 @admin.register(BehaviorCategory)
 class BehaviorCategoryAdmin(admin.ModelAdmin):
+    """List behavior category records by name, project, sort order."""
+
     list_display = ('name', 'project', 'sort_order', 'color')
     list_filter = ('project',)
     search_fields = ('name',)
@@ -52,6 +62,8 @@ class BehaviorCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Modifier)
 class ModifierAdmin(admin.ModelAdmin):
+    """List modifier records by name, project, key binding."""
+
     list_display = ('name', 'project', 'key_binding', 'sort_order')
     list_filter = ('project',)
     search_fields = ('name', 'description')
@@ -59,6 +71,8 @@ class ModifierAdmin(admin.ModelAdmin):
 
 @admin.register(SubjectGroup)
 class SubjectGroupAdmin(admin.ModelAdmin):
+    """List subject group records by name, project, sort order."""
+
     list_display = ('name', 'project', 'sort_order', 'color')
     list_filter = ('project',)
     search_fields = ('name', 'description')
@@ -66,6 +80,8 @@ class SubjectGroupAdmin(admin.ModelAdmin):
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
+    """List subject records by name, project, key binding."""
+
     list_display = ('name', 'project', 'key_binding', 'sort_order', 'color')
     list_filter = ('project', 'groups')
     search_fields = ('name', 'description')
@@ -74,6 +90,8 @@ class SubjectAdmin(admin.ModelAdmin):
 
 @admin.register(IndependentVariableDefinition)
 class IndependentVariableDefinitionAdmin(admin.ModelAdmin):
+    """List independent variable definition records by label, project, value type."""
+
     list_display = ('label', 'project', 'value_type', 'sort_order', 'default_value')
     list_filter = ('project', 'value_type')
     search_fields = ('label', 'description', 'set_values')
@@ -81,6 +99,8 @@ class IndependentVariableDefinitionAdmin(admin.ModelAdmin):
 
 @admin.register(Behavior)
 class BehaviorAdmin(admin.ModelAdmin):
+    """List behavior records by name, project, mode."""
+
     list_display = ('name', 'project', 'mode', 'key_binding', 'category', 'sort_order')
     list_filter = ('project', 'mode', 'category')
     search_fields = ('name', 'description')
@@ -88,6 +108,8 @@ class BehaviorAdmin(admin.ModelAdmin):
 
 @admin.register(ObservationTemplate)
 class ObservationTemplateAdmin(admin.ModelAdmin):
+    """List observation template records by name, project, default session kind."""
+
     list_display = ('name', 'project', 'default_session_kind', 'created_at')
     list_filter = ('project', 'default_session_kind')
     search_fields = ('name', 'description')
@@ -96,23 +118,31 @@ class ObservationTemplateAdmin(admin.ModelAdmin):
 
 @admin.register(VideoAsset)
 class VideoAssetAdmin(admin.ModelAdmin):
+    """List video asset records by title, project, uploaded at."""
+
     list_display = ('title', 'project', 'uploaded_at')
     list_filter = ('project',)
     search_fields = ('title', 'notes')
 
 
 class SessionVideoInline(admin.TabularInline):
+    """Edit linked videos on the session administration page."""
+
     model = SessionVideoLink
     extra = 0
 
 
 class VariableValueInline(admin.TabularInline):
+    """Edit observation variable values on the session administration page."""
+
     model = ObservationVariableValue
     extra = 0
 
 
 @admin.register(ObservationSession)
 class ObservationSessionAdmin(admin.ModelAdmin):
+    """List observation session records by title, project, session kind."""
+
     list_display = (
         'title',
         'project',
@@ -132,6 +162,8 @@ class ObservationSessionAdmin(admin.ModelAdmin):
 
 @admin.register(ObservationSegment)
 class ObservationSegmentAdmin(admin.ModelAdmin):
+    """List observation segment records by session, title, start seconds."""
+
     list_display = (
         'session',
         'title',
@@ -147,6 +179,8 @@ class ObservationSegmentAdmin(admin.ModelAdmin):
 
 @admin.register(ObservationEvent)
 class ObservationEventAdmin(admin.ModelAdmin):
+    """List observation event records by session, subject, behavior."""
+
     list_display = (
         'session',
         'subject',
@@ -163,6 +197,8 @@ class ObservationEventAdmin(admin.ModelAdmin):
 
 @admin.register(SessionAnnotation)
 class SessionAnnotationAdmin(admin.ModelAdmin):
+    """List session annotation records by session, title, timestamp seconds."""
+
     list_display = ('session', 'title', 'timestamp_seconds', 'created_by', 'created_at')
     list_filter = ('session__project',)
     search_fields = ('session__title', 'title', 'note')
@@ -170,12 +206,16 @@ class SessionAnnotationAdmin(admin.ModelAdmin):
 
 @admin.register(SessionVideoLink)
 class SessionVideoLinkAdmin(admin.ModelAdmin):
+    """List session video link records by session, video, sort order."""
+
     list_display = ('session', 'video', 'sort_order')
     list_filter = ('session__project',)
 
 
 @admin.register(ObservationVariableValue)
 class ObservationVariableValueAdmin(admin.ModelAdmin):
+    """List observation variable value records by session, definition, value."""
+
     list_display = ('session', 'definition', 'value')
     list_filter = ('session__project', 'definition')
     search_fields = ('session__title', 'definition__label', 'value')
@@ -183,6 +223,8 @@ class ObservationVariableValueAdmin(admin.ModelAdmin):
 
 @admin.register(ObservationAuditLog)
 class ObservationAuditLogAdmin(admin.ModelAdmin):
+    """List observation audit log records by session, action, target type."""
+
     list_display = ('session', 'action', 'target_type', 'target_id', 'actor', 'created_at')
     list_filter = ('session__project', 'action', 'target_type')
     search_fields = ('session__title', 'summary', 'actor__username')
