@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -69,37 +72,28 @@ def session_export_html(request, pk: int):  # pragma: no cover
 def session_export_sql(request, pk: int):  # pragma: no cover
     """Export session events as SQL INSERT statements for downstream analysis."""
     session = get_accessible_session(request.user, pk)
-    columns = (
-        'project',
-        'session',
-        'primary_video',
-        'synced_videos',
-        'observer',
-        'category',
-        'behavior',
-        'behavior_mode',
-        'event_kind',
-        'timestamp_seconds',
-        'subjects',
-        'modifiers',
-        'comment',
-        'created_at',
-    )
-    definitions = ', '.join(
-        name + (' numeric(10,3)' if name == 'timestamp_seconds' else ' text') for name in columns
-    )
     lines = [
         '-- PyBehaviorLog 0.9.5 SQL export',
         'BEGIN;',
-        f'CREATE TABLE IF NOT EXISTS pybehaviorlog_event_export ({definitions});',
+        'CREATE TABLE IF NOT EXISTS pybehaviorlog_event_export ('
+        'project text, session text, primary_video text, synced_videos text, observer text, '
+        'category text, behavior text, behavior_mode text, event_kind text, '
+        'timestamp_seconds numeric(10,3), subjects text, modifiers text, comment text, '
+        'created_at text);',
     ]
-    insert = 'INSERT INTO pybehaviorlog_event_export (' + ', '.join(columns) + ') VALUES ('
-    for row in _event_rows(session):
-        values = (
-            str(value) if name == 'timestamp_seconds' else "'" + str(value).replace("'", "''") + "'"
-            for name, value in zip(columns, row, strict=True)
-        )
-        lines.append(insert + ', '.join(values) + ');')
+    # SQLite's %Q quotes each bound text value as an SQL literal. The result is a
+    # portable INSERT statement for the downloaded file, including its column list.
+    quote_row = (
+        "SELECT printf('INSERT INTO pybehaviorlog_event_export ("
+        'project, session, primary_video, synced_videos, observer, category, behavior, '
+        'behavior_mode, event_kind, timestamp_seconds, subjects, modifiers, comment, created_at'
+        ") VALUES (%Q, %Q, %Q, %Q, %Q, %Q, %Q, %Q, %Q, %.3f, %Q, %Q, %Q, %Q);', "
+        '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    with closing(sqlite3.connect(':memory:')) as formatter:
+        for row in _event_rows(session):
+            (statement,) = formatter.execute(quote_row, row).fetchone()
+            lines.append(statement)
     lines.append('COMMIT;')
     response = HttpResponse('\n'.join(lines) + '\n', content_type='application/sql; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="session_{session.pk}_events.sql"'

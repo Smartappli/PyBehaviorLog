@@ -1,5 +1,7 @@
 import csv
 import json
+import sqlite3
+from contextlib import closing
 from io import BytesIO, StringIO
 from zipfile import ZipFile
 
@@ -130,6 +132,21 @@ class ViewTests(TestCase):
         export_response = self.client.get(reverse('tracker:session_export_json', args=[session.pk]))
         self.assertEqual(export_response.status_code, 200)
         self.assertIn('pybehaviorlog-0.9.5-session', export_response.content.decode('utf-8'))
+
+    def test_sql_export_round_trips_observation_values(self):
+        session = ObservationSession.objects.create(project=self.project, observer=self.user)
+        comment = "Keeper's note, matin\nDeuxième ligne"
+        ObservationEvent.objects.create(
+            session=session, behavior=self.behavior, timestamp_seconds='1.125', comment=comment
+        )
+        response = self.client.get(reverse('tracker:session_export_sql', args=[session.pk]))
+        self.assertEqual(response.status_code, 200)
+        with closing(sqlite3.connect(':memory:')) as database:
+            database.executescript(response.content.decode('utf-8'))
+            rows = database.execute(
+                'SELECT behavior, timestamp_seconds, comment FROM pybehaviorlog_event_export'
+            ).fetchall()
+        self.assertEqual(rows, [(self.behavior.name, 1.125, comment)])
 
     def test_create_and_update_report_invalid_participants(self):
         session = ObservationSession.objects.create(project=self.project, observer=self.user)
