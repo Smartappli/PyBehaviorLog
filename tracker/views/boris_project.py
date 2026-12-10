@@ -280,8 +280,6 @@ def _boris_native_event_rows(
     include_frame_index: bool,
 ) -> list:
     rows = []
-    image_paths = media_context.image_paths
-    is_image_observation = media_context.is_image_observation
     events = (
         session.events.select_related('behavior')
         .prefetch_related('subjects', 'modifiers')
@@ -293,34 +291,40 @@ def _boris_native_event_rows(
             modifier.name for modifier in event.modifiers.order_by('sort_order', 'name')
         ]
         modifier_token = '|'.join(modifier_names)
+        extra_fields = []
+        if media_context.is_image_observation:
+            extra_fields = _boris_image_event_fields(event, media_context.image_paths)
+        elif (
+            include_frame_index
+            and session.session_kind == ObservationSession.KIND_MEDIA
+            and event.frame_index is not None
+        ):
+            extra_fields = [event.frame_index]
         for subject_name in subject_names:
-            row = [
-                float(event.timestamp_seconds),
-                subject_name,
-                event.behavior.name,
-                modifier_token,
-                event.comment,
-            ]
-            if is_image_observation:
-                image_index = event.frame_index if event.frame_index is not None else ''
-                image_path = ''
-                if event.comment and _media_kind_from_name(event.comment) == 'image':
-                    image_path = event.comment
-                elif event.frame_index is not None and 0 <= event.frame_index < len(image_paths):
-                    image_path = image_paths[event.frame_index]
-                elif event.frame_index is not None and 1 <= event.frame_index <= len(image_paths):
-                    image_path = image_paths[event.frame_index - 1]
-                row.extend([image_index, image_path])
-                rows.append(row)
-                continue
-            if (
-                include_frame_index
-                and session.session_kind == ObservationSession.KIND_MEDIA
-                and event.frame_index is not None
-            ):
-                row.append(event.frame_index)
-            rows.append(row)
+            rows.append(
+                [
+                    float(event.timestamp_seconds),
+                    subject_name,
+                    event.behavior.name,
+                    modifier_token,
+                    event.comment,
+                    *extra_fields,
+                ]
+            )
     return rows
+
+
+def _boris_image_event_fields(event, image_paths):
+    frame = event.frame_index
+    if event.comment and _media_kind_from_name(event.comment) == 'image':
+        path = event.comment
+    elif frame is not None and 0 <= frame < len(image_paths):
+        path = image_paths[frame]
+    elif frame is not None and 1 <= frame <= len(image_paths):
+        path = image_paths[frame - 1]
+    else:
+        path = ''
+    return [frame if frame is not None else '', path]
 
 
 def _boris_native_observation(
@@ -331,14 +335,13 @@ def _boris_native_observation(
         value.definition.label: value.value
         for value in session.variable_values.select_related('definition').all()
     }
+    observation_type = 'IMAGES' if media_context.is_image_observation else 'MEDIA'
+    if session.session_kind == ObservationSession.KIND_LIVE:
+        observation_type = 'LIVE'
     observation = {
         'date': session.recorded_at.isoformat(),
         'file': _boris_native_media_file_map(session, media_context),
-        'type': (
-            'LIVE'
-            if session.session_kind == ObservationSession.KIND_LIVE
-            else ('IMAGES' if media_context.is_image_observation else 'MEDIA')
-        ),
+        'type': observation_type,
         'visualize_spectrogram': False,
         'time offset': 0.0,
         'independent_variables': variable_values,

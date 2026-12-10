@@ -203,10 +203,10 @@ def segment_batch_assign(request, pk: int):  # pragma: no cover
     reviewer_value = request.POST.get('reviewer')
     status_value = request.POST.get('status')
 
-    if assignee_value and (not assignee_value.isdigit() or int(assignee_value) not in member_ids):
+    if not _valid_optional_member(assignee_value, member_ids):
         messages.error(request, _('Invalid assignee.'))
         return redirect(session)
-    if reviewer_value and (not reviewer_value.isdigit() or int(reviewer_value) not in member_ids):
+    if not _valid_optional_member(reviewer_value, member_ids):
         messages.error(request, _('Invalid reviewer.'))
         return redirect(session)
     if status_value and status_value not in {
@@ -245,6 +245,10 @@ def segment_batch_assign(request, pk: int):  # pragma: no cover
     else:
         messages.info(request, _('No segment values changed.'))
     return redirect(session)
+
+
+def _valid_optional_member(value, member_ids):
+    return not value or (value.isdigit() and int(value) in member_ids)
 
 
 @login_required

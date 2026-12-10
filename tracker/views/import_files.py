@@ -37,23 +37,23 @@ def _line_starts_with_import_time(line: str) -> bool:
     line = line.strip()
     if not line or line.startswith(('#', ';')):
         return False
+    token = _first_time_token(line)
+    return bool(token) and not _decimal(token, default='NaN').is_nan()
+
+
+def _first_time_token(line: str) -> str:
     if '\t' in line:
-        token = line.split('\t', 1)[0].strip()
-    else:
-        smpte_semicolon_match = re.match(r'\d{1,3}:\d{1,2}:\d{1,2};\d{1,3}(?=$|[\s,;])', line)
-        if smpte_semicolon_match:
-            token = smpte_semicolon_match.group(0)
-        elif ';' in line and line.count(';') >= 2:
-            token = line.split(';', 1)[0].strip()
-        else:
-            try:
-                parts = shlex.split(line)
-            except ValueError:
-                parts = line.split()
-            token = parts[0].strip() if parts else ''
-    if not token:
-        return False
-    return not _decimal(token, default='NaN').is_nan()
+        return line.split('\t', 1)[0].strip()
+    smpte = re.match(r'\d{1,3}:\d{1,2}:\d{1,2};\d{1,3}(?=$|[\s,;])', line)
+    if smpte:
+        return smpte.group(0)
+    if line.count(';') >= 2:
+        return line.split(';', 1)[0].strip()
+    try:
+        parts = shlex.split(line)
+    except ValueError:
+        parts = line.split()
+    return parts[0].strip() if parts else ''
 
 
 def _looks_like_tabular_import_header(line: str) -> bool:

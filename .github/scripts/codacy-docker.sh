@@ -9,6 +9,7 @@ for arg in "$@"; do
   case "$arg" in
     *:/.codacyrc) request=${arg%:/.codacyrc} ;;
     codacy/codacy-trivy:*) trivy=true ;;
+    *) continue ;;
   esac
 done
 

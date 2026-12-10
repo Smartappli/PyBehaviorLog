@@ -111,61 +111,59 @@ def _apply_history_entry(session: ObservationSession, entry: dict, *, direction:
     action = entry.get('action')
     before = _history_event_payload(entry.get('before'))
     after = _history_event_payload(entry.get('after'))
-    if action == ObservationAuditLog.ACTION_CREATE:
-        if direction == 'undo' and after:
-            ObservationEvent.objects.filter(session=session, pk=after.get('id')).delete()
-            return 'create'
-        if direction == 'redo' and after:
-            recreated = _create_event_from_snapshot(session, after)
-            after['id'] = recreated.id
-            return 'create'
-    if action == ObservationAuditLog.ACTION_DELETE:
-        if direction == 'undo' and before:
-            recreated = _create_event_from_snapshot(session, before)
-            before['id'] = recreated.id
-            return 'delete'
-        if direction == 'redo' and before:
-            ObservationEvent.objects.filter(session=session, pk=before.get('id')).delete()
-            return 'delete'
     if action == ObservationAuditLog.ACTION_UPDATE and before and after:
         snapshot = before if direction == 'undo' else after
-        event = get_object_or_404(
-            ObservationEvent, session=session, pk=(after.get('id') or before.get('id'))
-        )
-        behavior = get_object_or_404(
-            Behavior, project=session.project, pk=snapshot.get('behavior_id')
-        )
-        event.behavior = behavior
-        event.event_kind = snapshot.get('event_kind') or event.event_kind
-        event.timestamp_seconds = _decimal(snapshot.get('timestamp_seconds'), default='0')
-        event.frame_index = snapshot.get('frame_index') or None
-        event.comment = (snapshot.get('comment') or '').strip()
-        event.subject_id = snapshot.get('subject_id') or None
-        event.save(
-            update_fields=[
-                'behavior',
-                'event_kind',
-                'timestamp_seconds',
-                'frame_index',
-                'comment',
-                'subject',
-            ]
-        )
-        modifier_ids = [
-            int(item['id'])
-            for item in snapshot.get('modifiers', [])
-            if isinstance(item, dict) and item.get('id')
-        ]
-        subject_ids = [
-            int(item['id'])
-            for item in snapshot.get('subjects', [])
-            if isinstance(item, dict) and item.get('id')
-        ]
-        event.modifiers.set(Modifier.objects.filter(project=session.project, pk__in=modifier_ids))
-        subjects = list(Subject.objects.filter(project=session.project, pk__in=subject_ids))
-        event.subjects.set(subjects)
-        if not event.subject_id and subjects:
-            event.subject = subjects[0]
-            event.save(update_fields=['subject'])
+        _update_event_from_snapshot(session, after.get('id') or before.get('id'), snapshot)
         return 'update'
+    if direction in {'undo', 'redo'}:
+        if action == ObservationAuditLog.ACTION_CREATE and after:
+            _restore_or_delete_event(session, after, restore=direction == 'redo')
+            return 'create'
+        if action == ObservationAuditLog.ACTION_DELETE and before:
+            _restore_or_delete_event(session, before, restore=direction == 'undo')
+            return 'delete'
     raise ValueError(_('No undo or redo information is available for this operation.'))
+
+
+def _restore_or_delete_event(session, snapshot, *, restore):
+    if restore:
+        snapshot['id'] = _create_event_from_snapshot(session, snapshot).id
+    else:
+        ObservationEvent.objects.filter(session=session, pk=snapshot.get('id')).delete()
+
+
+def _update_event_from_snapshot(session, event_id, snapshot):
+    event = get_object_or_404(ObservationEvent, session=session, pk=event_id)
+    behavior = get_object_or_404(Behavior, project=session.project, pk=snapshot.get('behavior_id'))
+    event.behavior = behavior
+    event.event_kind = snapshot.get('event_kind') or event.event_kind
+    event.timestamp_seconds = _decimal(snapshot.get('timestamp_seconds'), default='0')
+    event.frame_index = snapshot.get('frame_index') or None
+    event.comment = (snapshot.get('comment') or '').strip()
+    event.subject_id = snapshot.get('subject_id') or None
+    event.save(
+        update_fields=[
+            'behavior',
+            'event_kind',
+            'timestamp_seconds',
+            'frame_index',
+            'comment',
+            'subject',
+        ]
+    )
+    modifier_ids = [
+        int(item['id'])
+        for item in snapshot.get('modifiers', [])
+        if isinstance(item, dict) and item.get('id')
+    ]
+    subject_ids = [
+        int(item['id'])
+        for item in snapshot.get('subjects', [])
+        if isinstance(item, dict) and item.get('id')
+    ]
+    event.modifiers.set(Modifier.objects.filter(project=session.project, pk__in=modifier_ids))
+    subjects = list(Subject.objects.filter(project=session.project, pk__in=subject_ids))
+    event.subjects.set(subjects)
+    if not event.subject_id and subjects:
+        event.subject = subjects[0]
+        event.save(update_fields=['subject'])

@@ -67,6 +67,7 @@ POINT_COUNT_LABEL = 'Point count'
 PROJECT_UPDATE_ROUTE = 'tracker:project_update'
 SYNCED_VIDEOS_LABEL = 'Synced videos'
 TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8'
+TSV_CONTENT_TYPE = 'text/tab-separated-values; charset=utf-8'
 TSV_EXTENSION = '.tsv'
 XLSX_EXTENSION = '.xlsx'
 BORIS_EVENT_KIND_LABELS = {

@@ -144,21 +144,24 @@ def _bucket_signature(session: ObservationSession, bucket_seconds: int = 1) -> l
         point_labels: list[str] = []
         while index < len(events) and events[index].timestamp_seconds < bucket_end:
             event = events[index]
-            label = event.behavior.name
-            if event.behavior.mode == Behavior.MODE_STATE:
-                if event.event_kind == ObservationEvent.KIND_START:
-                    active_states.add(label)
-                elif event.event_kind == ObservationEvent.KIND_STOP and label in active_states:
-                    active_states.remove(label)
-            else:
-                if event.timestamp_seconds >= bucket_start:
-                    point_labels.append(label)
+            _record_bucket_event(event, bucket_start, active_states, point_labels)
             index += 1
         signature_parts = sorted(active_states) + [
             f'POINT:{label}' for label in sorted(point_labels)
         ]
         signatures.append(' | '.join(signature_parts) if signature_parts else '∅')
     return signatures
+
+
+def _record_bucket_event(event, bucket_start, active_states, point_labels):
+    label = event.behavior.name
+    if event.behavior.mode != Behavior.MODE_STATE:
+        if event.timestamp_seconds >= bucket_start:
+            point_labels.append(label)
+    elif event.event_kind == ObservationEvent.KIND_START:
+        active_states.add(label)
+    elif event.event_kind == ObservationEvent.KIND_STOP:
+        active_states.discard(label)
 
 
 def build_agreement_analysis(
