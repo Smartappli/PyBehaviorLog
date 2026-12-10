@@ -9,14 +9,8 @@ from openpyxl import Workbook
 
 from tracker.models import ObservationSession
 
-from .access import (
-    get_accessible_session,
-)
-from .constants import (
-    OBSERVED_SPAN_SECONDS_LABEL,
-    POINT_COUNT_LABEL,
-    SYNCED_VIDEOS_LABEL,
-)
+from .access import get_accessible_session
+from .constants import OBSERVED_SPAN_SECONDS_LABEL, POINT_COUNT_LABEL, SYNCED_VIDEOS_LABEL
 from .statistics import (
     build_integrity_report,
     build_interval_rows,

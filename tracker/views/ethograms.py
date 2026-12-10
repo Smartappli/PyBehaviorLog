@@ -15,10 +15,7 @@ from tracker.models import (
     SubjectGroup,
 )
 
-from .import_values import (
-    _coerce_named_items,
-    _is_supported_ethogram_schema,
-)
+from .import_values import _coerce_named_items, _is_supported_ethogram_schema
 
 
 def build_ethogram_payload(project: Project) -> dict:  # pragma: no cover
@@ -144,7 +141,7 @@ def import_ethogram_payload(
 
     _import_ethogram_subjects(payload, project, subject_group_map)
 
-    _import_ethogram_variables(payload, project)
+    import_variable_definitions(payload, project)
 
     for item in _coerce_named_items(payload.get('modifiers')):
         _, created = Modifier.objects.update_or_create(
@@ -182,11 +179,14 @@ def import_ethogram_payload(
     return category_count, modifier_count, behavior_count
 
 
-def _import_ethogram_variables(payload, project):
+def import_variable_definitions(payload, project, *, stringify_default=False):
+    """Load project variable definitions and count newly created records."""
+    variable_count = 0
     for item in _coerce_named_items(
         payload.get('variables') or payload.get('independent_variables'), label_mode=True
     ):
-        IndependentVariableDefinition.objects.update_or_create(
+        default = item.get('default_value', '')
+        _definition, created = IndependentVariableDefinition.objects.update_or_create(
             project=project,
             label=item.get('label') or item.get('name') or item.get('code'),
             defaults={
@@ -197,10 +197,12 @@ def _import_ethogram_variables(payload, project):
                     if isinstance(item.get('set_values'), list)
                     else item.get('set_values', '')
                 ),
-                'default_value': item.get('default_value', ''),
+                'default_value': str(default) if stringify_default else default,
                 'sort_order': int(item.get('sort_order', 0)),
             },
         )
+        variable_count += int(created)
+    return variable_count
 
 
 def _import_ethogram_subjects(payload, project, subject_group_map):

@@ -9,19 +9,26 @@ from tempfile import NamedTemporaryFile
 from django.core.exceptions import ImproperlyConfigured
 
 
+def _read_key(path: Path) -> str:
+    value = path.read_text(encoding='ascii').strip()
+    if not value:
+        raise ImproperlyConfigured(f'The Django signing key file is empty: {path}')
+    return value
+
+
 def signing_key(directory: Path, *, debug: bool) -> str:
     """Prefer the configured secret and persist a local key for development or Compose."""
     configured = os.environ.get('DJANGO_SECRET_KEY')
-    if configured:
-        if not debug and configured.startswith('django-insecure-'):
-            raise ImproperlyConfigured('Set a unique DJANGO_SECRET_KEY in production.')
+    if configured and not configured.startswith(
+        ('django-insecure-', 'change-this-', 'replace-with-')
+    ):
         return configured
     filename = os.environ.get('PYBEHAVIORLOG_SECRET_KEY_FILE')
     if not filename and not debug:
         raise ImproperlyConfigured('DJANGO_SECRET_KEY is required in production.')
     path = Path(filename) if filename else directory / '.django-secret-key'
     try:
-        return path.read_text(encoding='ascii').strip()
+        return _read_key(path)
     except FileNotFoundError:
         pass
     # Publish a fully written, owner-only file. Concurrent workers read the winner.
@@ -33,4 +40,4 @@ def signing_key(directory: Path, *, debug: bool) -> str:
             os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
-    return path.read_text(encoding='ascii').strip()
+    return _read_key(path)

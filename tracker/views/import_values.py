@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 
 from tracker.models import ObservationEvent
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-)
-from .media import (
-    _media_title_from_path,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION
+from .media import _media_title_from_path
 
 
 def _token_lookup_map(queryset, *, include_keys: bool = True) -> dict[str, object]:
@@ -322,3 +319,33 @@ def _extract_media_import_entries(item: dict) -> list[dict[str, str]]:
                 {'player': entry.get('player', '1'), 'title': title, 'path': path}
             )
     return unique_entries
+
+
+@dataclass
+class ParsedObservation:
+    """Collect parsed rows, diagnostics and the count of accepted source lines."""
+
+    strict: bool
+    events: list = field(default_factory=list)
+    annotations: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+    line_count: int = 0
+
+    def warn_or_raise(self, message):
+        """Keep a diagnostic in lenient mode or stop a strict import."""
+        if self.strict:
+            raise ValueError(message)
+        self.warnings.append(message)
+
+    def result(self, schema):
+        """Build the exchange payload and its companion import report."""
+        return (
+            {'schema': schema, 'events': self.events, 'annotations': self.annotations},
+            {
+                'detected_format': schema,
+                'line_count': self.line_count,
+                'event_count': len(self.events),
+                'annotation_count': len(self.annotations),
+                'warnings': self.warnings,
+            },
+        )

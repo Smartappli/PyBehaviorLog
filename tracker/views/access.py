@@ -13,6 +13,7 @@ from tracker.models import (
     Behavior,
     BehaviorCategory,
     Modifier,
+    ObservationAuditLog,
     ObservationEvent,
     ObservationSession,
     Project,
@@ -20,9 +21,7 @@ from tracker.models import (
     VideoAsset,
 )
 
-from .constants import (
-    FORM_METHODS,
-)
+from .constants import FORM_METHODS
 
 
 def require_form_methods(view_func):
@@ -148,3 +147,16 @@ def _require_editable_session(session: ObservationSession, user=None) -> None:
         raise PermissionDenied(_('You need editor permissions to modify this session.'))
     if session.is_locked_for_coding:
         raise PermissionDenied(_('This session is locked and cannot be modified.'))
+
+
+def record_session_update(session, actor, *, summary, payload):
+    """Attach the summary and details of a review or history change to the session."""
+    return ObservationAuditLog.objects.create(
+        session=session,
+        actor=actor,
+        action=ObservationAuditLog.ACTION_UPDATE,
+        target_type=ObservationAuditLog.TARGET_SESSION,
+        target_id=session.id,
+        summary=summary,
+        payload=payload,
+    )

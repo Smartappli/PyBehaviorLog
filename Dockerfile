@@ -23,6 +23,7 @@ COPY deploy ./deploy
 RUN addgroup --system pybehaviorlog \
     && adduser --system --ingroup pybehaviorlog pybehaviorlog \
     && mkdir -p /app/staticfiles /app/media \
+    && install -d -m 700 -o pybehaviorlog -g pybehaviorlog /var/lib/pybehaviorlog \
     && chmod +x /app/entrypoint.sh \
     && chown -R pybehaviorlog:pybehaviorlog /app
 

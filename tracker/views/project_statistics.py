@@ -9,14 +9,9 @@ from django.db.models import Prefetch
 
 from tracker.models import Behavior, ObservationEvent, ObservationSession, Project
 
-from .statistics import (
-    build_statistics,
-    build_subject_statistics,
-    build_transition_rows,
-)
-from .timecodes import (
-    _session_duration,
-)
+from .access import get_accessible_session
+from .statistics import build_statistics, build_subject_statistics, build_transition_rows
+from .timecodes import _session_duration
 
 
 def build_project_statistics(project: Project) -> dict:
@@ -159,9 +154,9 @@ def _bucket_signature(session: ObservationSession, bucket_seconds: int = 1) -> l
                 if event.timestamp_seconds >= bucket_start:
                     point_labels.append(label)
             index += 1
-        current = sorted(active_states)
-        point_current = sorted(point_labels)
-        signature_parts = current + [f'POINT:{label}' for label in point_current]
+        signature_parts = sorted(active_states) + [
+            f'POINT:{label}' for label in sorted(point_labels)
+        ]
         signatures.append(' | '.join(signature_parts) if signature_parts else '∅')
     return signatures
 
@@ -217,3 +212,13 @@ def _agreement_kappa(reference, labels, comparison, bucket_count, p0):
     if pe < 1:
         kappa = round((p0 - pe) / (1 - pe), 4)
     return kappa
+
+
+def agreement_sessions(user, project, reference_id, comparison_id):
+    """Resolve both sessions within the project before computing observer agreement."""
+    if reference_id and comparison_id:
+        reference = get_accessible_session(user, int(reference_id))
+        comparison = get_accessible_session(user, int(comparison_id))
+        if reference.project_id == project.pk and comparison.project_id == project.pk:
+            return reference, comparison
+    return None

@@ -176,7 +176,8 @@ class ProjectBORISImportForm(forms.Form):
     file = forms.FileField(
         label=_('File'),
         help_text=_(
-            'BORIS project JSON or PyBehaviorLog reproducibility bundle ZIP/JSON. Sessions and project entities can be merged into the current project.'
+            'BORIS project JSON or PyBehaviorLog reproducibility bundle ZIP/JSON. Sessions and '
+            'project entities can be merged into the current project.'
         ),
     )
     import_sessions = forms.BooleanField(
@@ -189,7 +190,8 @@ class ProjectBORISImportForm(forms.Form):
         initial=True,
         label=_('Create live sessions when referenced media files are not available'),
         help_text=_(
-            'Imported BORIS observations keep their media titles in the notes even when no media file can be attached automatically.'
+            'Imported BORIS observations keep their media titles in the notes even when no media '
+            'file can be attached automatically.'
         ),
     )
 
@@ -200,7 +202,8 @@ class SessionImportForm(forms.Form):
     file = forms.FileField(
         label=_('File'),
         help_text=_(
-            'PyBehaviorLog JSON, BORIS observation/native .boris JSON, BORIS spreadsheet-like session tables, or CowLog plain-text coding results.'
+            'PyBehaviorLog JSON, BORIS observation/native .boris JSON, BORIS spreadsheet-like '
+            'session tables, or CowLog plain-text coding results.'
         ),
     )
     clear_existing = forms.BooleanField(

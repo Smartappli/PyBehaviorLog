@@ -10,7 +10,6 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from tracker.models import (
-    IndependentVariableDefinition,
     ObservationAuditLog,
     ObservationSession,
     ObservationTemplate,
@@ -19,13 +18,8 @@ from tracker.models import (
     SubjectGroup,
 )
 
-from .constants import (
-    BORIS_PROJECT_JSON,
-    JSON_EXTENSION,
-)
-from .ethograms import (
-    import_ethogram_payload,
-)
+from .constants import BORIS_PROJECT_JSON, JSON_EXTENSION
+from .ethograms import import_ethogram_payload, import_variable_definitions
 from .import_values import (
     _coerce_name_list,
     _coerce_named_items,
@@ -34,19 +28,10 @@ from .import_values import (
     _extract_observation_entries,
     _is_supported_project_schema,
 )
-from .media import (
-    _get_or_create_imported_video,
-)
-from .native_import import (
-    _is_native_boris_project_payload,
-    normalize_native_boris_project_payload,
-)
-from .session_data import (
-    _sync_session_videos,
-)
-from .session_import import (
-    import_session_payload,
-)
+from .media import _get_or_create_imported_video
+from .native_import import _is_native_boris_project_payload, normalize_native_boris_project_payload
+from .session_data import _sync_session_videos
+from .session_import import import_session_payload
 
 
 def load_project_import_payload(uploaded_file) -> tuple[dict, dict[str, dict]]:
@@ -81,7 +66,8 @@ def load_project_import_payload(uploaded_file) -> tuple[dict, dict[str, dict]]:
 
 
 @transaction.atomic
-def import_project_payload(
+# Keep the public calling convention for scripts using tracker.views.
+def import_project_payload(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     project: Project,
     payload: dict,
     actor,
@@ -93,8 +79,7 @@ def import_project_payload(
     bundled_sessions = bundled_sessions or {}
     if _is_native_boris_project_payload(payload):
         payload = normalize_native_boris_project_payload(payload)
-    schema = payload.get('schema')
-    if not _is_supported_project_schema(schema):
+    if not _is_supported_project_schema(payload.get('schema')):
         raise ValueError(_('Unsupported project payload format.'))
 
     ethogram_payload = payload.get('ethogram') or payload
@@ -108,7 +93,7 @@ def import_project_payload(
     )
 
     subject_group_count, subject_count = _import_project_subjects(project, payload)
-    variable_count = _import_project_variables(payload, project)
+    variable_count = import_variable_definitions(payload, project, stringify_default=True)
     template_count = _import_project_templates(payload, project)
     counts = (
         _import_project_observations(
@@ -137,55 +122,11 @@ def _import_project_observations(payload, bundled_sessions, project, create_live
     if not session_entries and bundled_sessions:
         session_entries = list(bundled_sessions.values())
     for index, session_payload in enumerate(session_entries, start=1):
-        observation = (session_payload.get('observations') or [{}])[0]
-        title = (
-            observation.get('title')
-            or observation.get('description')
-            or session_payload.get('session')
-            or session_payload.get('title')
-            or _('Imported session %(index)s') % {'index': index}
+        session = _restore_project_observation(
+            project, session_payload, index, actor, create_live_sessions
         )
-        synced_titles = _extract_media_labels(observation) or _extract_media_labels(session_payload)
-        media_entries = _extract_media_import_entries(observation) or _extract_media_import_entries(
-            session_payload
-        )
-        primary_label = synced_titles[0] if synced_titles else ''
-        if not primary_label and media_entries:
-            primary_label = media_entries[0]['title']
-        existing_video = (
-            project.videos.filter(title=primary_label).first() if primary_label else None
-        )
-        if existing_video is None and media_entries:
-            primary_entry = media_entries[0]
-            existing_video = _get_or_create_imported_video(
-                project,
-                title=primary_entry['title'],
-                media_path=primary_entry['path'],
-            )
-        if existing_video is None and not create_live_sessions and primary_label:
+        if session is None:
             continue
-        session_kind = (
-            ObservationSession.KIND_MEDIA if existing_video else ObservationSession.KIND_LIVE
-        )
-        notes_parts = _project_observation_notes(
-            observation, session_payload, synced_titles, media_entries
-        )
-        session, _created = ObservationSession.objects.update_or_create(
-            project=project,
-            title=title,
-            defaults={
-                'observer': actor,
-                'video': existing_video,
-                'session_kind': session_kind,
-                'description': session_payload.get('description', ''),
-                'notes': '\n'.join(notes_parts).strip(),
-                'review_notes': session_payload.get('review_notes', ''),
-                'workflow_status': session_payload.get(
-                    'workflow_status', ObservationSession.STATUS_DRAFT
-                ),
-            },
-        )
-        _link_imported_media(media_entries, project, synced_titles, session)
         event_count, annotation_count = import_session_payload(
             session, session_payload, clear_existing=True
         )
@@ -300,30 +241,6 @@ def _import_project_templates(payload, project):
     return template_count
 
 
-def _import_project_variables(payload, project):
-    variable_count = 0
-    for item in _coerce_named_items(
-        payload.get('variables') or payload.get('independent_variables'), label_mode=True
-    ):
-        _definition, created = IndependentVariableDefinition.objects.update_or_create(
-            project=project,
-            label=item.get('label') or item.get('name') or item.get('code'),
-            defaults={
-                'description': item.get('description', ''),
-                'value_type': item.get('value_type', IndependentVariableDefinition.TYPE_TEXT),
-                'set_values': (
-                    ', '.join(item.get('set_values', []))
-                    if isinstance(item.get('set_values'), list)
-                    else item.get('set_values', '')
-                ),
-                'default_value': str(item.get('default_value', '')),
-                'sort_order': int(item.get('sort_order', 0)),
-            },
-        )
-        variable_count += int(created)
-    return variable_count
-
-
 def _import_project_subjects(project, payload):
     subject_group_map = {group.name: group for group in project.subject_groups.all()}
     subject_group_count = subject_count = 0
@@ -360,3 +277,57 @@ def _import_project_subjects(project, payload):
         )
         subject_count += int(created)
     return subject_group_count, subject_count
+
+
+def _restore_project_observation(project, session_payload, index, actor, create_live_sessions):
+    observation = (session_payload.get('observations') or [{}])[0]
+    title = (
+        observation.get('title')
+        or observation.get('description')
+        or session_payload.get('session')
+        or session_payload.get('title')
+        or _('Imported session %(index)s') % {'index': index}
+    )
+    synced_titles = _extract_media_labels(observation) or _extract_media_labels(session_payload)
+    media_entries = _extract_media_import_entries(observation) or _extract_media_import_entries(
+        session_payload
+    )
+    existing_video, primary_label = _primary_import_video(project, synced_titles, media_entries)
+    if existing_video is None and not create_live_sessions and primary_label:
+        return None
+    session_kind = ObservationSession.KIND_MEDIA if existing_video else ObservationSession.KIND_LIVE
+    notes_parts = _project_observation_notes(
+        observation, session_payload, synced_titles, media_entries
+    )
+    session, _created = ObservationSession.objects.update_or_create(
+        project=project,
+        title=title,
+        defaults={
+            'observer': actor,
+            'video': existing_video,
+            'session_kind': session_kind,
+            'description': session_payload.get('description', ''),
+            'notes': '\n'.join(notes_parts).strip(),
+            'review_notes': session_payload.get('review_notes', ''),
+            'workflow_status': session_payload.get(
+                'workflow_status', ObservationSession.STATUS_DRAFT
+            ),
+        },
+    )
+    _link_imported_media(media_entries, project, synced_titles, session)
+    return session
+
+
+def _primary_import_video(project, synced_titles, media_entries):
+    primary_label = synced_titles[0] if synced_titles else ''
+    if not primary_label and media_entries:
+        primary_label = media_entries[0]['title']
+    existing_video = project.videos.filter(title=primary_label).first() if primary_label else None
+    if existing_video is None and media_entries:
+        primary_entry = media_entries[0]
+        existing_video = _get_or_create_imported_video(
+            project,
+            title=primary_entry['title'],
+            media_path=primary_entry['path'],
+        )
+    return existing_video, primary_label

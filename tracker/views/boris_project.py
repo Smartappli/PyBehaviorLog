@@ -22,20 +22,10 @@ from .constants import (
     BorisNativeExportProfile,
     BorisNativeMediaContext,
 )
-from .ethograms import (
-    build_ethogram_payload,
-)
-from .media import (
-    _media_kind_from_name,
-    _relative_media_path,
-)
-from .media_fields import (
-    _session_frame_rate_value,
-    _session_media_duration_value,
-)
-from .session_data import (
-    build_boris_like_payload,
-)
+from .ethograms import build_ethogram_payload
+from .media import _media_kind_from_name, _relative_media_path
+from .media_fields import _session_frame_rate_value, _session_media_duration_value
+from .session_data import build_boris_like_payload
 
 
 def build_project_boris_payload(project: Project) -> dict:
@@ -356,25 +346,25 @@ def _boris_native_observation(
         'events': _boris_native_event_rows(
             session,
             media_context,
-            include_frame_index=profile_options.supports_timing_fields,
+            include_frame_index=profile_options.include_frame_index,
         ),
         'description': session.description,
         'media_info': _boris_native_media_info(
             session,
             media_context,
-            include_player_plot_display=profile_options.supports_media_options,
+            include_player_plot_display=profile_options.include_player_plot_display,
         ),
     }
     if media_context.is_image_observation:
         observation['directories_list'] = _boris_native_image_directories(media_context)
-    if profile_options.supports_timing_fields:
+    if profile_options.include_scan_sampling_time:
         observation['scan_sampling_time'] = 0
-    if profile_options.supports_timing_fields:
+    if profile_options.include_observation_time_interval:
         observation['observation time interval'] = [0, 0]
-    if profile_options.supports_media_options:
+    if profile_options.include_waveform_flags:
         observation['visualize_waveform'] = False
         observation['start_from_current_time'] = False
-    if profile_options.supports_media_options:
+    if profile_options.include_media_playback_defaults:
         observation['media_creation_date_as_offset'] = False
         observation['media_scan_sampling_duration'] = 0
         observation['image_display_duration'] = 1
@@ -416,6 +406,6 @@ def build_native_boris_project_payload(
         'behaviors_coding_map': {},
         'converters': {},
     }
-    if profile_options.supports_media_options:
+    if profile_options.include_category_config:
         payload['behavioral_categories_config'] = _boris_native_category_config(project)
     return payload

@@ -7,10 +7,7 @@ from collections import defaultdict
 
 from tracker.models import Behavior, IndependentVariableDefinition, ObservationEvent
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-    NO_FOCAL_SUBJECT_LABEL,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION, NO_FOCAL_SUBJECT_LABEL
 from .import_values import (
     _coerce_name_list,
     _coerce_named_items,
@@ -18,9 +15,7 @@ from .import_values import (
     _resolve_behavior_name,
     _resolve_event_kind_token,
 )
-from .media import (
-    _choose_unique_shortcut,
-)
+from .media import _choose_unique_shortcut
 
 
 def _is_native_boris_project_payload(payload: dict) -> bool:
@@ -112,61 +107,27 @@ def _native_boris_event_items(
     open_states: dict[tuple[str, str, str], bool] = defaultdict(bool)
     observation_type = str(observation.get('type') or '').upper()
     for raw_event in observation.get('events') or []:
-        image_path = None
-        if isinstance(raw_event, dict):
-            behavior_code = _resolve_behavior_name(raw_event)
-            modifier_token = raw_event.get('modifiers') or raw_event.get('modifier') or ''
-            subject_token = str(raw_event.get('subject') or '').strip()
-            explicit_kind = _resolve_event_kind_token(
-                raw_event.get('event_kind') or raw_event.get('status') or raw_event.get('type')
-            )
-            time_value = raw_event.get('timestamp_seconds', raw_event.get('time'))
-            comment = (
-                raw_event.get('comment') or raw_event.get('note') or raw_event.get('remarks') or ''
-            )
-            frame_index = raw_event.get('frame_index') or raw_event.get('frame')
-            image_path = raw_event.get('image_path') or raw_event.get('frame_file')
-        elif isinstance(raw_event, list) and len(raw_event) >= 3:
-            time_value = raw_event[0]
-            subject_token = str(raw_event[1] or '').strip()
-            behavior_code = str(raw_event[2] or '').strip()
-            modifier_token = raw_event[3] if len(raw_event) > 3 else ''
-            comment = raw_event[4] if len(raw_event) > 4 else ''
-            if observation_type == 'IMAGES':
-                explicit_kind = None
-                frame_index = raw_event[5] if len(raw_event) > 5 else None
-                image_path = raw_event[6] if len(raw_event) > 6 else None
-            else:
-                extra_value = raw_event[5] if len(raw_event) > 5 else None
-                explicit_kind = _resolve_event_kind_token(extra_value)
-                frame_index = raw_event[6] if len(raw_event) > 6 else None
-                if frame_index is None and explicit_kind is None:
-                    frame_index = extra_value
-        else:
+        fields = _native_event_fields(raw_event, observation_type)
+        if not fields:
             continue
+        behavior_code = fields['behavior']
         if not behavior_code:
             continue
-        try:
-            frame_index = int(frame_index) if frame_index not in {None, ''} else None
-        except (TypeError, ValueError):
-            if image_path is None and frame_index not in {None, ''}:
-                image_path = frame_index
-            frame_index = None
-        modifiers = _split_boris_modifier_tokens(modifier_token)
-        subject_names = []
-        if subject_token and subject_token.casefold() != NO_FOCAL_SUBJECT_LABEL.casefold():
-            subject_names.append(subject_token)
+        frame_index, image_path = _native_frame(fields['frame'], fields['image'])
+        subject_token = fields['subject']
+        modifiers = _split_boris_modifier_tokens(fields['modifier'])
         state_key = (subject_token, behavior_code, '|'.join(modifiers))
-        event_kind = _native_state_transition(
-            behavior_modes.get(behavior_code), explicit_kind, state_key, open_states
-        )
         event = {
-            'time': time_value,
+            'time': fields['time'],
             'behavior': behavior_code,
-            'event_kind': event_kind,
+            'event_kind': _native_state_transition(
+                behavior_modes.get(behavior_code), fields['kind'], state_key, open_states
+            ),
             'modifiers': modifiers,
-            'subjects': subject_names,
-            'comment': str(comment or ''),
+            'subjects': [subject_token]
+            if subject_token and subject_token.casefold() != NO_FOCAL_SUBJECT_LABEL.casefold()
+            else [],
+            'comment': str(fields['comment'] or ''),
         }
         if frame_index not in {None, ''}:
             event['frame_index'] = frame_index
@@ -354,23 +315,82 @@ def _read_native_ethogram(payload, category_items):
                 'sort_order': index,
             }
         )
-        modifier_sets = item.get('modifiers') if isinstance(item.get('modifiers'), dict) else {}
-        for modifier_set in modifier_sets.values():
-            if not isinstance(modifier_set, dict):
-                continue
-            for raw_value in modifier_set.get('values') or []:
-                modifier_name, modifier_key = _clean_boris_modifier_value(raw_value)
-                if not modifier_name or modifier_name in modifiers:
-                    continue
-                key = (modifier_key or '').upper()
-                if not key or key in used_modifier_keys:
-                    key = _choose_unique_shortcut(modifier_name, used_modifier_keys)
-                else:
-                    used_modifier_keys.add(key)
-                modifiers[modifier_name] = {
-                    'name': modifier_name,
-                    'description': modifier_set.get('name', ''),
-                    'key_binding': key,
-                    'sort_order': len(modifiers) + 1,
-                }
+        _read_native_modifiers(item, modifiers, used_modifier_keys)
     return modifiers, used_modifier_keys, behavior_modes, behaviors
+
+
+def _native_event_fields(raw_event, observation_type):
+    image_path = None
+    if isinstance(raw_event, dict):
+        behavior_code = _resolve_behavior_name(raw_event)
+        modifier_token = raw_event.get('modifiers') or raw_event.get('modifier') or ''
+        subject_token = str(raw_event.get('subject') or '').strip()
+        explicit_kind = _resolve_event_kind_token(
+            raw_event.get('event_kind') or raw_event.get('status') or raw_event.get('type')
+        )
+        time_value = raw_event.get('timestamp_seconds', raw_event.get('time'))
+        comment = (
+            raw_event.get('comment') or raw_event.get('note') or raw_event.get('remarks') or ''
+        )
+        frame_index = raw_event.get('frame_index') or raw_event.get('frame')
+        image_path = raw_event.get('image_path') or raw_event.get('frame_file')
+    elif isinstance(raw_event, list) and len(raw_event) >= 3:
+        time_value = raw_event[0]
+        subject_token = str(raw_event[1] or '').strip()
+        behavior_code = str(raw_event[2] or '').strip()
+        modifier_token = raw_event[3] if len(raw_event) > 3 else ''
+        comment = raw_event[4] if len(raw_event) > 4 else ''
+        if observation_type == 'IMAGES':
+            explicit_kind = None
+            frame_index = raw_event[5] if len(raw_event) > 5 else None
+            image_path = raw_event[6] if len(raw_event) > 6 else None
+        else:
+            extra_value = raw_event[5] if len(raw_event) > 5 else None
+            explicit_kind = _resolve_event_kind_token(extra_value)
+            frame_index = raw_event[6] if len(raw_event) > 6 else None
+            if frame_index is None and explicit_kind is None:
+                frame_index = extra_value
+    else:
+        return None
+    return {
+        'time': time_value,
+        'behavior': behavior_code,
+        'subject': subject_token,
+        'kind': explicit_kind,
+        'modifier': modifier_token,
+        'comment': comment,
+        'frame': frame_index,
+        'image': image_path,
+    }
+
+
+def _native_frame(frame_index, image_path):
+    try:
+        frame_index = int(frame_index) if frame_index not in {None, ''} else None
+    except (TypeError, ValueError):
+        if image_path is None and frame_index not in {None, ''}:
+            image_path = frame_index
+        frame_index = None
+    return frame_index, image_path
+
+
+def _read_native_modifiers(item, modifiers, used_modifier_keys):
+    modifier_sets = item.get('modifiers') if isinstance(item.get('modifiers'), dict) else {}
+    for modifier_set in modifier_sets.values():
+        if not isinstance(modifier_set, dict):
+            continue
+        for raw_value in modifier_set.get('values') or []:
+            modifier_name, modifier_key = _clean_boris_modifier_value(raw_value)
+            if not modifier_name or modifier_name in modifiers:
+                continue
+            key = (modifier_key or '').upper()
+            if not key or key in used_modifier_keys:
+                key = _choose_unique_shortcut(modifier_name, used_modifier_keys)
+            else:
+                used_modifier_keys.add(key)
+            modifiers[modifier_name] = {
+                'name': modifier_name,
+                'description': modifier_set.get('name', ''),
+                'key_binding': key,
+                'sort_order': len(modifiers) + 1,
+            }

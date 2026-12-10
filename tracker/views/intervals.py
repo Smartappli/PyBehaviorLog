@@ -7,14 +7,8 @@ from decimal import Decimal
 
 from tracker.models import Behavior, ObservationEvent, ObservationSession
 
-from .constants import (
-    ALL_SUBJECTS_LABEL,
-    NO_FOCAL_SUBJECT_LABEL,
-)
-from .timecodes import (
-    _decimal,
-    _session_duration,
-)
+from .constants import ALL_SUBJECTS_LABEL, NO_FOCAL_SUBJECT_LABEL
+from .timecodes import _decimal, _session_duration
 
 
 def _format_seconds_token(value: str | float | Decimal) -> str:

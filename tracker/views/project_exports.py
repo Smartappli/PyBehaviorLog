@@ -11,38 +11,23 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_GET
 from openpyxl import Workbook
 
-from .access import (
-    get_accessible_project,
-    get_accessible_session,
-)
+from .access import get_accessible_project
 from .boris_project import (
     _normalize_boris_native_export_profile,
     build_native_boris_project_payload,
     build_project_boris_payload,
 )
-from .bundles import (
-    build_reproducibility_bundle,
-)
-from .compatibility_reports import (
-    build_project_compatibility_report,
-)
-from .constants import (
-    OBSERVED_SPAN_SECONDS_LABEL,
-    POINT_COUNT_LABEL,
-    SYNCED_VIDEOS_LABEL,
-)
+from .bundles import build_reproducibility_bundle
+from .compatibility_reports import build_project_compatibility_report
+from .constants import OBSERVED_SPAN_SECONDS_LABEL, POINT_COUNT_LABEL, SYNCED_VIDEOS_LABEL
 from .downloads import json_download
-from .ethograms import (
-    build_ethogram_payload,
-)
+from .ethograms import build_ethogram_payload
 from .project_statistics import (
+    agreement_sessions,
     build_agreement_analysis,
     build_project_statistics,
 )
-from .spreadsheets import (
-    _append_autosized_sheet,
-    _autosize_workbook,
-)
+from .spreadsheets import _append_autosized_sheet, _autosize_workbook
 
 
 @login_required
@@ -149,27 +134,24 @@ def project_export_xlsx(request, pk: int):  # pragma: no cover
     )
     reference_session_id = request.GET.get('reference_session')
     comparison_session_id = request.GET.get('comparison_session')
-    if reference_session_id and comparison_session_id:
-        reference_session = get_accessible_session(request.user, int(reference_session_id))
-        comparison_session = get_accessible_session(request.user, int(comparison_session_id))
-        if (
-            reference_session.project_id == project.pk
-            and comparison_session.project_id == project.pk
-        ):
-            agreement = build_agreement_analysis(reference_session, comparison_session)
-            agreement_sheet = workbook.create_sheet('Agreement')
-            agreement_sheet.append(['Reference session', reference_session.title])
-            agreement_sheet.append(['Comparison session', comparison_session.title])
-            agreement_sheet.append(['Bucket seconds', agreement['bucket_seconds']])
-            agreement_sheet.append(['Bucket count', agreement['bucket_count']])
-            agreement_sheet.append(['Percent agreement', agreement['percent_agreement']])
-            agreement_sheet.append(['Cohen kappa', agreement['cohen_kappa']])
-            agreement_sheet.append([])
-            agreement_sheet.append(['Reference label', 'Comparison label', 'Count'])
-            for row in agreement['confusion_rows']:
-                agreement_sheet.append(
-                    [row['reference_label'], row['comparison_label'], row['count']]
-                )
+    sessions = agreement_sessions(
+        request.user, project, reference_session_id, comparison_session_id
+    )
+    if sessions:
+        reference_session, comparison_session = sessions
+        agreement = build_agreement_analysis(reference_session, comparison_session)
+
+        agreement_sheet = workbook.create_sheet('Agreement')
+        agreement_sheet.append(['Reference session', reference_session.title])
+        agreement_sheet.append(['Comparison session', comparison_session.title])
+        agreement_sheet.append(['Bucket seconds', agreement['bucket_seconds']])
+        agreement_sheet.append(['Bucket count', agreement['bucket_count']])
+        agreement_sheet.append(['Percent agreement', agreement['percent_agreement']])
+        agreement_sheet.append(['Cohen kappa', agreement['cohen_kappa']])
+        agreement_sheet.append([])
+        agreement_sheet.append(['Reference label', 'Comparison label', 'Count'])
+        for row in agreement['confusion_rows']:
+            agreement_sheet.append([row['reference_label'], row['comparison_label'], row['count']])
 
     _autosize_workbook(workbook)
     response = HttpResponse(

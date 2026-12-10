@@ -39,7 +39,8 @@ class _ClonedResources:
     videos: dict
 
 
-def clone_project(  # pragma: no cover
+# Keep the public calling convention for scripts using tracker.views.
+def clone_project(  # pylint: disable=too-many-arguments
     source: Project,
     *,
     owner,

@@ -4,18 +4,9 @@ from __future__ import annotations
 
 from tracker.models import ObservationSession
 
-from .intervals import (
-    _format_seconds_token,
-)
-from .media import (
-    _relative_media_path,
-    build_media_analysis,
-)
-from .timecodes import (
-    _decimal,
-    _normalize_frame_rate_token,
-    _session_duration,
-)
+from .intervals import _format_seconds_token
+from .media import _relative_media_path, build_media_analysis
+from .timecodes import _decimal, _normalize_frame_rate_token, _session_duration
 
 
 def _session_variable_value(session: ObservationSession, aliases: set[str]) -> str:

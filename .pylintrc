@@ -1,6 +1,11 @@
 [MAIN]
-django-settings-module=config.settings
+load-plugins=pylint_django
+django-settings-module=config.lint_settings
 
 [DESIGN]
 # UserCreationForm supplies Django's built-in registration and validation mixins.
 ignored-parents=django.contrib.auth.forms.UserCreationForm
+
+[SIMILARITIES]
+# Short lists of model fields recur in forms, serializers and administration.
+min-similarity-lines=6

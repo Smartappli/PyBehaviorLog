@@ -6,20 +6,10 @@ from django.utils.translation import gettext as _
 
 from tracker.models import ObservationEvent, ObservationSession, Project
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-)
-from .import_values import (
-    EXTENSION_PROFILE,
-    SUPPORTED_SCHEMA_MATRIX,
-)
-from .media_fields import (
-    _session_frame_rate_value,
-    _session_media_duration_value,
-)
-from .statistics import (
-    build_statistics,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION
+from .import_values import EXTENSION_PROFILE, SUPPORTED_SCHEMA_MATRIX
+from .media_fields import _session_frame_rate_value, _session_media_duration_value
+from .statistics import build_statistics
 
 
 def build_session_compatibility_report(session: ObservationSession) -> dict:
@@ -85,7 +75,8 @@ def build_session_compatibility_report(session: ObservationSession) -> dict:
             ],
             'warnings': [
                 _(
-                    'CowCloud compatibility cannot be certified until a public API, SDK contract, or representative import/export files are available.'
+                    'CowCloud compatibility cannot be certified until a public API, SDK '
+                    'contract, or representative import/export files are available.'
                 )
             ],
         },
@@ -109,7 +100,8 @@ def build_session_compatibility_report(session: ObservationSession) -> dict:
     if state_event_count:
         report['cowlog']['warnings'].append(
             _(
-                'CowLog plain-text exports do not preserve paired state semantics with the same fidelity as BORIS JSON.'
+                'CowLog plain-text exports do not preserve paired state semantics with the same '
+                'fidelity as BORIS JSON.'
             )
         )
     if stats['annotation_count']:
@@ -178,13 +170,16 @@ def build_project_compatibility_report(project: Project) -> dict:
         'extension_profile': EXTENSION_PROFILE,
         'notes': [
             _(
-                'BORIS interoperability is strongest when using the documented JSON project/observation workflows and tabular exports.'
+                'BORIS interoperability is strongest when using the documented JSON '
+                'project/observation workflows and tabular exports.'
             ),
             _(
-                'CowLog interoperability currently targets the documented plain-text coding results and keyboard/behavior conventions.'
+                'CowLog interoperability currently targets the documented plain-text coding '
+                'results and keyboard/behavior conventions.'
             ),
             _(
-                'CowCloud interoperability is blocked until a format, API, SDK, or representative file corpus is provided.'
+                'CowCloud interoperability is blocked until a format, API, SDK, or '
+                'representative file corpus is provided.'
             ),
         ],
         'certification': {

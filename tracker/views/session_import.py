@@ -13,9 +13,7 @@ from tracker.models import (
     SessionAnnotation,
 )
 
-from .events import (
-    resolve_event_kind,
-)
+from .events import resolve_event_kind
 from .import_values import (
     _coerce_name_list,
     _coerce_named_items,
@@ -27,10 +25,7 @@ from .import_values import (
     _resolve_event_kind_token,
     _schema_matches,
 )
-from .timecodes import (
-    _append_note_line,
-    _decimal,
-)
+from .timecodes import _append_note_line, _decimal
 
 
 @transaction.atomic
@@ -181,8 +176,7 @@ def _import_session_events(session, event_items):
     event_count = 0
     for raw_item in event_items:
         item = dict(raw_item) if isinstance(raw_item, dict) else {}
-        behavior_name = _resolve_behavior_name(item)
-        behavior = behavior_map.get(behavior_name)
+        behavior = behavior_map.get(_resolve_behavior_name(item))
         if behavior is None:
             continue
         explicit_kind = _resolve_event_kind_token(item.get('event_kind') or item.get('type'))
@@ -260,14 +254,12 @@ def _read_session_items(payload, session):
                 if observation_label:
                     imported_observation_labels.append(str(observation_label))
                 imported_media_labels.extend(_extract_media_labels(observation))
-                observation_events = _read_observation_events(
-                    observation, multi_observation, observation_label
+                event_items.extend(
+                    _read_observation_events(observation, multi_observation, observation_label)
                 )
-                observation_annotations = _read_observation_annotations(
-                    observation, multi_observation, observation_label
+                annotation_items.extend(
+                    _read_observation_annotations(observation, multi_observation, observation_label)
                 )
-                event_items.extend(observation_events)
-                annotation_items.extend(observation_annotations)
                 segment_items.extend(_coerce_object_rows(observation.get('segments')))
                 if isinstance(observation.get('variables'), dict):
                     merged_variables.update(observation.get('variables'))
