@@ -633,6 +633,18 @@ class ViewTests(TestCase):
 
         reviewer_client = Client()
         reviewer_client.force_login(self.reviewer)
+        player = reviewer_client.get(reverse('tracker:session_player', args=[session.pk]))
+        for segment in (first, second):
+            checkbox_id = f'review-segment-{segment.pk}'
+            self.assertContains(
+                player,
+                f'<input id="{checkbox_id}" type="checkbox" name="segment_ids" value="{segment.pk}">',
+                count=1,
+                html=True,
+            )
+            self.assertContains(
+                player, f'<label for="{checkbox_id}">{segment.title}</label>', count=1, html=True
+            )
         batch_response = reviewer_client.post(
             reverse('tracker:segment_batch_assign', args=[session.pk]),
             data={

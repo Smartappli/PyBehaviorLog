@@ -282,8 +282,10 @@
                     <tbody>
                     {% for segment in segments %}
                         <tr>
-                            {% if can_review_session %}<td><input type="checkbox" name="segment_ids" value="{{ segment.pk }}"></td>{% endif %}
-                            <td>{{ segment.title }}</td>
+                            <td>
+                                <input id="review-segment-{{ segment.pk }}" type="checkbox" name="segment_ids" value="{{ segment.pk }}">
+                            </td>
+                            <td><label for="review-segment-{{ segment.pk }}">{{ segment.title }}</label></td>
                             <td>{{ segment.start_seconds }}s → {{ segment.end_seconds }}s</td>
                             <td>{{ segment.get_status_display }}</td>
                             <td>{{ segment.assignee.username|default:'—' }}</td>
