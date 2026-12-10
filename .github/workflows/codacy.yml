@@ -35,7 +35,7 @@ jobs:
           CLI_SHA256: 5998ffac3bc5b5763fed0ccd25093b8f9008c01e52403d4da1fd2a1fce5e923c
         run: |
           jar="$RUNNER_TEMP/codacy-analysis-cli.jar"
-          curl --fail --location --silent --show-error --retry 3 --output "$jar" \
+          curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --retry 3 --output "$jar" \
             "https://github.com/codacy/codacy-analysis-cli/releases/download/$CLI_VERSION/codacy-analysis-cli-assembly.jar"
           printf '%s  %s\n' "$CLI_SHA256" "$jar" | sha256sum --check
           java -jar "$jar" analyze --verbose --directory "$GITHUB_WORKSPACE" \
