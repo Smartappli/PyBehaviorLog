@@ -1,5 +1,13 @@
 ---
 engines:
+  trivy:
+    patterns:
+      - patternId: secret
+      - patternId: malicious_packages
+      - patternId: vulnerability_critical
+      - patternId: vulnerability_high
+      - patternId: vulnerability_medium
+      - patternId: vulnerability_minor
   # OSV scans these dependency manifests. They are not Python source.
   ruff:
     exclude_paths: &python_manifests

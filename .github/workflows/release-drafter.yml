@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -30,7 +30,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   auto_label:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
       pull-requests: write
@@ -38,5 +38,9 @@ jobs:
     steps:
       - name: Auto label pull request
         uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Fork and Dependabot workflows receive a read-only token.
+          dry-run: >-
+            ${{ github.event.pull_request.head.repo.full_name != github.repository ||
+                github.event.pull_request.user.login == 'dependabot[bot]' ||
+                github.actor == 'dependabot[bot]' }}
