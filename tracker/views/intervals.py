@@ -120,9 +120,7 @@ def build_behavioral_sequences_text(session: ObservationSession, separator: str 
         lines.append('No coded events')
     else:
         for subject in sorted(subject_map):
-            lines.append(f'{subject}:')
-            lines.append(separator.join(subject_map[subject]))
-            lines.append('')
+            lines.extend((f'{subject}:', separator.join(subject_map[subject]), ''))
     return '\\n'.join(lines).rstrip() + '\\n'
 
 
@@ -251,24 +249,17 @@ def build_binary_table_rows(
     time_value = 0.0
     while time_value <= duration + 1e-9:
         line: list[str | int] = [_format_seconds_token(time_value)]
-        for behavior in behaviors:
-            active = 0
-            for row in state_rows:
-                if (
-                    row['behavior'] == behavior.name
-                    and row['start_seconds'] <= time_value < row['end_seconds'] + 1e-9
-                ):
-                    active = 1
-                    break
-            if not active:
-                for row in point_rows:
-                    if (
-                        row['behavior'] == behavior.name
-                        and time_value <= row['start_seconds'] < time_value + step
-                    ):
-                        active = 1
-                        break
-            line.append(active)
+        active = {
+            row['behavior']
+            for row in state_rows
+            if row['start_seconds'] <= time_value < row['end_seconds'] + 1e-9
+        }
+        active.update(
+            row['behavior']
+            for row in point_rows
+            if time_value <= row['start_seconds'] < time_value + step
+        )
+        line.extend(int(behavior.name in active) for behavior in behaviors)
         rows.append(line)
         time_value = round(time_value + step, 6)
     return rows

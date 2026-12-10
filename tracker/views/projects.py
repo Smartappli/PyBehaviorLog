@@ -70,22 +70,7 @@ def project_import_create(request):  # pragma: no cover
         create_live_sessions = form.cleaned_data['create_live_sessions']
         try:
             payload, bundled_sessions = load_project_import_payload(uploaded)
-            inferred_name = (
-                (payload.get('project') or {}).get('name')
-                or payload.get('project_name')
-                or payload.get('name')
-                or _('Imported project')
-            )
-            inferred_description = (
-                (payload.get('project') or {}).get('description')
-                or payload.get('project_description')
-                or payload.get('description')
-                or ''
-            )
-            project_name = (form.cleaned_data['name'] or inferred_name).strip()[:200] or _(
-                'Imported project'
-            )
-            project_description = (form.cleaned_data['description'] or inferred_description).strip()
+            project_name, project_description = _import_project_details(payload, form.cleaned_data)
             if Project.objects.filter(owner=request.user, name=project_name).exists():
                 form.add_error('name', _('You already have a project with this name.'))
             else:
@@ -113,6 +98,18 @@ def project_import_create(request):  # pragma: no cover
         except ValueError as exc:
             messages.error(request, str(exc))
     return render(request, 'tracker/project_import_create.html', {'form': form})
+
+
+def _import_project_details(payload, cleaned_data):
+    project = payload.get('project') or {}
+    name = project.get('name') or payload.get('project_name') or payload.get('name')
+    description = (
+        project.get('description')
+        or payload.get('project_description')
+        or payload.get('description')
+    )
+    name = (cleaned_data['name'] or name or _('Imported project')).strip()[:200]
+    return name or _('Imported project'), (cleaned_data['description'] or description or '').strip()
 
 
 @login_required

@@ -382,6 +382,20 @@ class CompatibilityTests(TestCase):
         self.assertEqual(payload['events'][1]['event_kind'], ObservationEvent.KIND_STOP)
         self.assertEqual(payload['events'][0]['subjects'], ['Cow 1'])
 
+    def test_native_modifier_shortcuts_with_parentheses_in_names(self):
+        names = ['Near (front) ( n )', 'Far (left', 'Side ()', 'Other (N)']
+        normalized = normalize_native_boris_project_payload(
+            {
+                'behaviors_conf': [{'code': 'Watch', 'modifiers': {'0': {'values': names}}}],
+                'observations': {'demo': {'events': [[0, '', 'Watch', names[0]]]}},
+            }
+        )
+        self.assertEqual(
+            [(item['name'], item['key_binding']) for item in normalized['modifiers']],
+            [('Near (front)', 'N'), ('Far (left', 'F'), ('Side ()', 'S'), ('Other', 'O')],
+        )
+        self.assertEqual(normalized['observations'][0]['events'][0]['modifiers'], ['Near (front)'])
+
     def test_native_boris_project_payload_imports_ethogram_media_and_events(self):
         target_project = Project.objects.create(owner=self.user, name='Native BORIS target')
         native_payload = {

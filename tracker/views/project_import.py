@@ -42,18 +42,7 @@ def load_project_import_payload(uploaded_file) -> tuple[dict, dict[str, dict]]:
     if zipfile.is_zipfile(buffer):
         with zipfile.ZipFile(buffer) as archive:
             names = archive.namelist()
-            candidate = BORIS_PROJECT_JSON if BORIS_PROJECT_JSON in names else None
-            if candidate is None:
-                candidate = next(
-                    (
-                        name
-                        for name in names
-                        if name.endswith(JSON_EXTENSION) and ('project' in name or 'bundle' in name)
-                    ),
-                    None,
-                )
-            if candidate is None:
-                raise ValueError(_('The uploaded archive does not contain a project JSON file.'))
+            candidate = _project_json_member(names)
             payload = json.loads(archive.read(candidate).decode('utf-8'))
             for name in names:
                 if name.startswith('sessions/') and name.endswith(JSON_EXTENSION):
@@ -63,6 +52,15 @@ def load_project_import_payload(uploaded_file) -> tuple[dict, dict[str, dict]]:
         return json.loads(raw_bytes.decode('utf-8')), bundled_sessions
     except UnicodeDecodeError as exc:
         raise ValueError(_('The uploaded file is not valid UTF-8 JSON.')) from exc
+
+
+def _project_json_member(names):
+    if BORIS_PROJECT_JSON in names:
+        return BORIS_PROJECT_JSON
+    for name in names:
+        if name.endswith(JSON_EXTENSION) and ('project' in name or 'bundle' in name):
+            return name
+    raise ValueError(_('The uploaded archive does not contain a project JSON file.'))
 
 
 @transaction.atomic

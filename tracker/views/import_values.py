@@ -87,14 +87,8 @@ def _coerce_name_list(value) -> list[str]:
             return [item for item in results if item]
         return [str(key) for key, item in value.items() if item]
     if isinstance(value, list):
-        results = []
-        for item in value:
-            if isinstance(item, dict):
-                normalized = _normalize_named_item(item)
-                results.append(normalized.get('name') or normalized.get('label') or '')
-            else:
-                results.append(str(item))
-        return [item for item in results if item]
+        names = (item.get('name') or item.get('label') for item in _coerce_named_items(value))
+        return [name for name in names if name]
     if isinstance(value, str):
         return [part.strip() for part in re.split(r'[|,;]', value) if part.strip()]
     return [str(value)]

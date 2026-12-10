@@ -64,23 +64,7 @@ def build_statistics(
         open_states[behavior.id] = None
 
     for event in events:
-        item = stats[event.behavior_id]
-        if event.event_kind == ObservationEvent.KIND_POINT:
-            item['point_count'] += 1
-            continue
-        if event.event_kind == ObservationEvent.KIND_START:
-            item['start_count'] += 1
-            open_states[event.behavior_id] = event.timestamp_seconds
-            item['is_open'] = True
-            continue
-        if event.event_kind == ObservationEvent.KIND_STOP:
-            item['stop_count'] += 1
-            start_time = open_states.get(event.behavior_id)
-            if start_time is not None and event.timestamp_seconds >= start_time:
-                item['segment_count'] += 1
-                item['total_duration_seconds'] += event.timestamp_seconds - start_time
-            open_states[event.behavior_id] = None
-            item['is_open'] = False
+        _count_behavior_event(event, stats[event.behavior_id], open_states)
 
     for behavior in behaviors:
         start_time = open_states.get(behavior.id)
@@ -118,6 +102,22 @@ def build_statistics(
         'state_duration_seconds': float(total_duration),
         'rows': rows,
     }
+
+
+def _count_behavior_event(event, item, open_states):
+    if event.event_kind == ObservationEvent.KIND_POINT:
+        item['point_count'] += 1
+    elif event.event_kind == ObservationEvent.KIND_START:
+        item['start_count'] += 1
+        open_states[event.behavior_id] = event.timestamp_seconds
+        item['is_open'] = True
+    elif event.event_kind == ObservationEvent.KIND_STOP:
+        item['stop_count'] += 1
+        start_time = open_states.pop(event.behavior_id, None)
+        if start_time is not None and event.timestamp_seconds >= start_time:
+            item['segment_count'] += 1
+            item['total_duration_seconds'] += event.timestamp_seconds - start_time
+        item['is_open'] = False
 
 
 def build_timeline_buckets(
@@ -295,10 +295,7 @@ def build_subject_statistics(
     rows: dict[tuple[int, int], dict] = {}
     open_states: dict[tuple[int, int], Decimal | None] = {}
     for event in session.events.all():
-        related_subjects = event.all_subjects_ordered or []
-        if not related_subjects:
-            continue
-        for subject in related_subjects:
+        for subject in event.all_subjects_ordered or ():
             key = (subject.id, event.behavior_id)
             item = rows.setdefault(
                 key,
@@ -311,23 +308,15 @@ def build_subject_statistics(
                     'duration_seconds': Decimal('0'),
                 },
             )
-            open_states.setdefault(key, None)
             if event.event_kind == ObservationEvent.KIND_POINT:
                 item['point_count'] += 1
             elif event.event_kind == ObservationEvent.KIND_START:
                 open_states[key] = event.timestamp_seconds
             elif event.event_kind == ObservationEvent.KIND_STOP:
-                start_time = open_states.get(key)
-                if start_time is not None and event.timestamp_seconds >= start_time:
-                    item['segment_count'] += 1
-                    item['duration_seconds'] += event.timestamp_seconds - start_time
-                open_states[key] = None
+                _add_subject_interval(item, open_states.pop(key, None), event.timestamp_seconds)
 
     for key, start_time in open_states.items():
-        if start_time is not None and duration >= start_time:
-            item = rows[key]
-            item['segment_count'] += 1
-            item['duration_seconds'] += duration - start_time
+        _add_subject_interval(rows[key], start_time, duration)
 
     results = []
     for item in rows.values():
@@ -335,6 +324,12 @@ def build_subject_statistics(
         results.append(item)
     results.sort(key=lambda row: (row['subject'], row['behavior']))
     return results
+
+
+def _add_subject_interval(item, start_time, end_time):
+    if start_time is not None and end_time >= start_time:
+        item['segment_count'] += 1
+        item['duration_seconds'] += end_time - start_time
 
 
 def build_transition_rows(session: ObservationSession) -> list[dict]:
@@ -415,13 +410,10 @@ def build_interval_rows(session: ObservationSession) -> list[dict]:
 def build_integrity_report(session: ObservationSession) -> dict:
     """Identify inconsistent event sequences in an observation."""
     issues = []
-    open_states: dict[int, Decimal | None] = {}
-    for behavior in session.project.behaviors.filter(mode=Behavior.MODE_STATE):
-        open_states[behavior.id] = None
-
-    for event in session.events.select_related('behavior').order_by('timestamp_seconds', 'pk'):
-        if event.behavior.mode != Behavior.MODE_STATE:
-            continue
+    state_behaviors = session.project.behaviors.filter(mode=Behavior.MODE_STATE)
+    open_states = dict.fromkeys(behavior.id for behavior in state_behaviors)
+    events = session.events.filter(behavior__mode=Behavior.MODE_STATE).select_related('behavior')
+    for event in events.order_by('timestamp_seconds', 'pk'):
         start_time = open_states[event.behavior_id]
         if event.event_kind == ObservationEvent.KIND_START:
             if start_time is not None:
@@ -446,10 +438,9 @@ def build_integrity_report(session: ObservationSession) -> dict:
                         ),
                     }
                 )
-            else:
-                open_states[event.behavior_id] = None
+            open_states[event.behavior_id] = None
 
-    for behavior in session.project.behaviors.filter(mode=Behavior.MODE_STATE):
+    for behavior in state_behaviors:
         if open_states[behavior.id] is not None:
             issues.append(
                 {

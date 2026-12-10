@@ -115,41 +115,40 @@ def _import_session_annotations(session, annotation_items):
 
 
 def _apply_cowlog_metadata(payload, metadata_items, variable_map, session):
-    if _schema_matches(payload.get('schema'), r'cowlog-results-v\d+') and metadata_items:
-        metadata_notes = []
-        for key in ('session', 'project', 'primary_video', 'observer'):
-            value = str(metadata_items.get(key, '')).strip()
-            if value:
-                metadata_notes.append(f'{key}: {value}')
-        fps_metadata = None
-        for key in ('fps', 'frame_rate', 'framerate'):
-            value = str(metadata_items.get(key, '')).strip()
-            if value:
-                fps_metadata = value
-                break
-        if fps_metadata:
-            fps_definition = next(
-                (
-                    definition
-                    for label, definition in variable_map.items()
-                    if label.casefold().replace(' ', '_') in {'fps', 'frame_rate', 'framerate'}
-                ),
-                None,
+    if not metadata_items or not _schema_matches(payload.get('schema'), r'cowlog-results-v\d+'):
+        return
+    metadata_notes = []
+    for key in ('session', 'project', 'primary_video', 'observer'):
+        value = str(metadata_items.get(key, '')).strip()
+        if value:
+            metadata_notes.append(f'{key}: {value}')
+    fps_metadata = None
+    for key in ('fps', 'frame_rate', 'framerate'):
+        value = str(metadata_items.get(key, '')).strip()
+        if value:
+            fps_metadata = value
+            break
+    if fps_metadata:
+        fps_definition = next(
+            (
+                definition
+                for label, definition in variable_map.items()
+                if label.casefold().replace(' ', '_') in {'fps', 'frame_rate', 'framerate'}
+            ),
+            None,
+        )
+        if fps_definition is not None:
+            ObservationVariableValue.objects.update_or_create(
+                session=session,
+                definition=fps_definition,
+                defaults={'value': fps_metadata},
             )
-            if fps_definition is not None:
-                ObservationVariableValue.objects.update_or_create(
-                    session=session,
-                    definition=fps_definition,
-                    defaults={'value': fps_metadata},
-                )
-        if metadata_notes:
-            session.notes = _append_note_line(
-                session.notes,
-                str(
-                    _('Imported CowLog metadata: %(items)s') % {'items': '; '.join(metadata_notes)}
-                ),
-            )
-            session.save(update_fields=['notes'])
+    if metadata_notes:
+        session.notes = _append_note_line(
+            session.notes,
+            str(_('Imported CowLog metadata: %(items)s') % {'items': '; '.join(metadata_notes)}),
+        )
+        session.save(update_fields=['notes'])
 
 
 def _import_session_variables(variable_items, variable_map, session):
@@ -199,84 +198,81 @@ def _import_session_events(session, event_items):
                 or ''
             ).strip(),
         )
-        subject_names = _coerce_name_list(item.get('subjects'))
-        if item.get('subject') and item.get('subject') not in subject_names:
-            subject_names = [item.get('subject'), *subject_names]
-        subjects = [subject_map[name] for name in subject_names if name in subject_map]
-        if subjects:
-            event.subject = subjects[0]
-            event.save(update_fields=['subject'])
-            event.subjects.set(subjects)
-        modifier_names = _coerce_name_list(item.get('modifiers') or item.get('modifier'))
-        modifiers = [modifier_map[name] for name in modifier_names if name in modifier_map]
-        if modifiers:
-            event.modifiers.set(modifiers)
+        _set_imported_event_relations(event, item, subject_map, modifier_map)
         event_count += 1
     return event_count
 
 
-def _read_session_items(payload, session):
-    event_items: list[dict] = []
-    annotation_items: list[dict] = []
-    segment_items: list[dict] = []
-    variable_items = payload.get('variables', {}) or payload.get('independent_variables', {}) or {}
-    metadata_items = payload.get('metadata') if isinstance(payload.get('metadata'), dict) else {}
+def _set_imported_event_relations(event, item, subject_map, modifier_map):
+    subject_names = _coerce_name_list(item.get('subjects'))
+    if item.get('subject') and item.get('subject') not in subject_names:
+        subject_names = [item.get('subject'), *subject_names]
+    subjects = [subject_map[name] for name in subject_names if name in subject_map]
+    if subjects:
+        event.subject = subjects[0]
+        event.save(update_fields=['subject'])
+        event.subjects.set(subjects)
+    modifier_names = _coerce_name_list(item.get('modifiers') or item.get('modifier'))
+    modifiers = [modifier_map[name] for name in modifier_names if name in modifier_map]
+    if modifiers:
+        event.modifiers.set(modifiers)
 
-    if _is_supported_session_schema(payload.get('schema')) or payload.get('schema') in {
-        'pybehaviorlog-v6-session'
-    }:
-        event_items = _coerce_object_rows(payload.get('events'))
-        annotation_items = _coerce_object_rows(payload.get('annotations'))
-        segment_items = _coerce_object_rows(payload.get('segments'))
-    elif (
-        _is_supported_observation_schema(payload.get('schema'))
-        or payload.get('observations')
-        or payload.get('events')
-    ):
+
+def _read_session_items(payload, session):
+    schema = payload.get('schema')
+    variables = payload.get('variables', {}) or payload.get('independent_variables', {}) or {}
+    metadata = payload.get('metadata') if isinstance(payload.get('metadata'), dict) else {}
+    if not (_is_supported_session_schema(schema) or schema == 'pybehaviorlog-v6-session'):
         observations = payload.get('observations', [])
+        if not (_is_supported_observation_schema(schema) or observations or payload.get('events')):
+            raise ValueError(_('Unsupported session payload format.'))
         if isinstance(observations, dict):
             observations = list(observations.values())
         if observations:
-            merged_variables: dict = {}
-            multi_observation = len(observations) > 1
-            imported_observation_labels: list[str] = []
-            imported_media_labels: list[str] = []
-            for observation in observations:
-                if not isinstance(observation, dict):
-                    continue
-                observation_label = (
-                    observation.get('title')
-                    or observation.get('description')
-                    or observation.get('id')
-                    or observation.get('observation_id')
-                    or ''
-                )
-                if observation_label:
-                    imported_observation_labels.append(str(observation_label))
-                imported_media_labels.extend(_extract_media_labels(observation))
-                event_items.extend(
-                    _read_observation_events(observation, multi_observation, observation_label)
-                )
-                annotation_items.extend(
-                    _read_observation_annotations(observation, multi_observation, observation_label)
-                )
-                segment_items.extend(_coerce_object_rows(observation.get('segments')))
-                if isinstance(observation.get('variables'), dict):
-                    merged_variables.update(observation.get('variables'))
-                if isinstance(observation.get('independent_variables'), dict):
-                    merged_variables.update(observation.get('independent_variables'))
-            if merged_variables:
-                variable_items = merged_variables
-            _save_imported_observation_notes(
-                imported_observation_labels, session, imported_media_labels
+            events, annotations, segments, observation_variables = _merge_session_observations(
+                session, observations
             )
-        else:
-            event_items = _coerce_object_rows(payload.get('events'))
-            annotation_items = _coerce_object_rows(payload.get('annotations'))
-            segment_items = _coerce_object_rows(payload.get('segments'))
-    else:
-        raise ValueError(_('Unsupported session payload format.'))
-    return event_items, variable_items, metadata_items, annotation_items, segment_items
+            return events, observation_variables or variables, metadata, annotations, segments
+
+    return (
+        _coerce_object_rows(payload.get('events')),
+        variables,
+        metadata,
+        _coerce_object_rows(payload.get('annotations')),
+        _coerce_object_rows(payload.get('segments')),
+    )
+
+
+def _merge_session_observations(session, observations):
+    events = []
+    annotations = []
+    segments = []
+    variables = {}
+    labels = []
+    media_labels = []
+    multiple = len(observations) > 1
+    for observation in observations:
+        if not isinstance(observation, dict):
+            continue
+        label = (
+            observation.get('title')
+            or observation.get('description')
+            or observation.get('id')
+            or observation.get('observation_id')
+            or ''
+        )
+        if label:
+            labels.append(str(label))
+        media_labels.extend(_extract_media_labels(observation))
+        events.extend(_read_observation_events(observation, multiple, label))
+        annotations.extend(_read_observation_annotations(observation, multiple, label))
+        segments.extend(_coerce_object_rows(observation.get('segments')))
+        for key in ('variables', 'independent_variables'):
+            values = observation.get(key)
+            if isinstance(values, dict):
+                variables.update(values)
+    _save_imported_observation_notes(labels, session, media_labels)
+    return events, annotations, segments, variables
 
 
 def _save_imported_observation_notes(imported_observation_labels, session, imported_media_labels):

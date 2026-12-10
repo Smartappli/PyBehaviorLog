@@ -123,7 +123,6 @@ def import_ethogram_payload(
         group.name: group for group in project.subject_groups.all()
     }
     modifier_count = 0
-    behavior_count = 0
     category_count = 0
 
     for item in _coerce_named_items(payload.get('categories')):
@@ -156,6 +155,12 @@ def import_ethogram_payload(
         if created:
             modifier_count += 1
 
+    behavior_count = _import_ethogram_behaviors(payload, project, category_map)
+    return category_count, modifier_count, behavior_count
+
+
+def _import_ethogram_behaviors(payload, project, category_map):
+    behavior_count = 0
     for item in _coerce_named_items(payload.get('behaviors')):
         category_name = item.get('category')
         if isinstance(category_name, dict):
@@ -175,8 +180,7 @@ def import_ethogram_payload(
         )
         if created:
             behavior_count += 1
-
-    return category_count, modifier_count, behavior_count
+    return behavior_count
 
 
 def import_variable_definitions(payload, project, *, stringify_default=False):

@@ -25,7 +25,7 @@ from .boris_tables import (
     build_feral_payload,
 )
 from .compatibility_reports import build_session_compatibility_report
-from .constants import BORIS_LATEST_COMPATIBLE_VERSION, TEXT_CONTENT_TYPE
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION, TEXT_CONTENT_TYPE, TSV_CONTENT_TYPE
 from .downloads import json_download, write_delimited
 from .events import serialize_annotation, serialize_event, serialize_segment
 from .import_values import EXTENSION_PROFILE
@@ -207,7 +207,7 @@ def session_export_binary_table_tsv(request, pk: int):  # pragma: no cover
     except ValidationError:
         step_seconds = 1.0
     rows = build_binary_table_rows(session, step_seconds=step_seconds)
-    response = HttpResponse(content_type='text/tab-separated-values; charset=utf-8')
+    response = HttpResponse(content_type=TSV_CONTENT_TYPE)
     response['Content-Disposition'] = (
         f'attachment; filename="session_{session.pk}_binary_table.tsv"'
     )
@@ -231,7 +231,7 @@ def session_export_boris_aggregated_tsv(request, pk: int):  # pragma: no cover
     """Download the session as a BORIS aggregated event table."""
     session = get_accessible_session(request.user, pk)
     headers, rows = build_boris_aggregated_event_rows(session)
-    response = HttpResponse(content_type='text/tab-separated-values; charset=utf-8')
+    response = HttpResponse(content_type=TSV_CONTENT_TYPE)
     response['Content-Disposition'] = (
         f'attachment; filename="session_{session.pk}_boris_aggregated_events.tsv"'
     )
@@ -245,7 +245,7 @@ def session_export_boris_tabular_tsv(request, pk: int):  # pragma: no cover
     """Download the session as a BORIS tabular event file."""
     session = get_accessible_session(request.user, pk)
     headers, rows = build_boris_tabular_event_rows(session)
-    response = HttpResponse(content_type='text/tab-separated-values; charset=utf-8')
+    response = HttpResponse(content_type=TSV_CONTENT_TYPE)
     response['Content-Disposition'] = (
         f'attachment; filename="session_{session.pk}_boris_tabular_events.tsv"'
     )
@@ -301,7 +301,7 @@ def session_export_csv(request, pk: int):  # pragma: no cover
 def session_export_tsv(request, pk: int):  # pragma: no cover
     """Download the session as a tab-separated event table."""
     session = get_accessible_session(request.user, pk)
-    response = HttpResponse(content_type='text/tab-separated-values; charset=utf-8')
+    response = HttpResponse(content_type=TSV_CONTENT_TYPE)
     response['Content-Disposition'] = f'attachment; filename="session_{session.pk}_events.tsv"'
     write_delimited(
         response,
