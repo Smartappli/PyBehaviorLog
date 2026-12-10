@@ -28,31 +28,20 @@ from tracker.models import ObservationSegment, Project, ProjectMembership
 from .access import (
     accessible_projects_qs,
     get_accessible_project,
-    get_accessible_session,
     get_owned_project,
     project_role,
     require_form_methods,
 )
-from .cloning import (
-    clone_project,
-)
-from .ethograms import (
-    import_ethogram_payload,
-)
-from .project_import import (
-    import_project_payload,
-    load_project_import_payload,
-)
+from .cloning import clone_project
+from .ethograms import import_ethogram_payload
+from .project_import import import_project_payload, load_project_import_payload
 from .project_statistics import (
+    agreement_sessions,
     build_agreement_analysis,
     build_project_statistics,
 )
-from .release import (
-    build_release_metadata,
-)
-from .review import (
-    build_review_queue,
-)
+from .release import build_release_metadata
+from .review import build_review_queue
 
 
 @require_form_methods
@@ -285,14 +274,12 @@ def project_analytics(request, pk: int):  # pragma: no cover
     agreement = None
     comparison_session_id = request.GET.get('comparison_session')
     reference_session_id = request.GET.get('reference_session')
-    if reference_session_id and comparison_session_id:
-        reference_session = get_accessible_session(request.user, int(reference_session_id))
-        comparison_session = get_accessible_session(request.user, int(comparison_session_id))
-        if (
-            reference_session.project_id == project.pk
-            and comparison_session.project_id == project.pk
-        ):
-            agreement = build_agreement_analysis(reference_session, comparison_session)
+    sessions = agreement_sessions(
+        request.user, project, reference_session_id, comparison_session_id
+    )
+    if sessions:
+        reference_session, comparison_session = sessions
+        agreement = build_agreement_analysis(reference_session, comparison_session)
     return render(
         request,
         'tracker/project_analytics.html',
@@ -329,7 +316,8 @@ def project_import_ethogram(request, pk: int):  # pragma: no cover
             messages.success(
                 request,
                 _(
-                    'Import complete. New categories: %(categories)s, modifiers: %(modifiers)s, behaviors: %(behaviors)s.'
+                    'Import complete. New categories: %(categories)s, modifiers: %(modifiers)s, '
+                    'behaviors: %(behaviors)s.'
                 )
                 % {
                     'categories': category_count,
@@ -367,7 +355,10 @@ def project_import_boris_json(request, pk: int):  # pragma: no cover
             messages.success(
                 request,
                 _(
-                    'Project import complete. Categories: %(categories)s, modifiers: %(modifiers)s, behaviors: %(behaviors)s, subject groups: %(subject_groups)s, subjects: %(subjects)s, variables: %(variables)s, templates: %(templates)s, sessions: %(sessions)s.'
+                    'Project import complete. Categories: %(categories)s, modifiers: '
+                    '%(modifiers)s, behaviors: %(behaviors)s, subject groups: '
+                    '%(subject_groups)s, subjects: %(subjects)s, variables: %(variables)s, '
+                    'templates: %(templates)s, sessions: %(sessions)s.'
                 )
                 % {
                     'categories': summary['categories_created'],

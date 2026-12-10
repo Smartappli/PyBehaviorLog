@@ -11,9 +11,7 @@ from django.views.decorators.http import require_GET
 
 from tracker.models import ObservationEvent, ObservationVariableValue
 
-from .access import (
-    get_accessible_session,
-)
+from .access import get_accessible_session
 from .boris_project import (
     _normalize_boris_native_export_profile,
     build_native_boris_project_payload,
@@ -23,51 +21,26 @@ from .boris_tables import (
     build_boris_tabular_event_rows,
     build_feral_payload,
 )
-from .compatibility_reports import (
-    build_session_compatibility_report,
-)
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-    TEXT_CONTENT_TYPE,
-)
+from .compatibility_reports import build_session_compatibility_report
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION, TEXT_CONTENT_TYPE
 from .downloads import json_download, write_delimited
-from .events import (
-    serialize_annotation,
-    serialize_event,
-    serialize_segment,
-)
-from .import_values import (
-    EXTENSION_PROFILE,
-)
+from .events import serialize_annotation, serialize_event, serialize_segment
+from .import_values import EXTENSION_PROFILE
 from .intervals import (
     _format_seconds_token,
     build_behavioral_sequences_text,
     build_binary_table_rows,
     build_textgrid_text,
 )
-from .media import (
-    _relative_media_path,
-    build_media_analysis,
-)
-from .media_fields import (
-    _session_frame_rate_value,
-    _session_media_duration_value,
-)
-from .session_data import (
-    build_boris_like_payload,
-)
-from .spreadsheets import (
-    _event_rows,
-)
+from .media import _relative_media_path, build_media_analysis
+from .media_fields import _session_frame_rate_value, _session_media_duration_value
+from .session_data import build_boris_like_payload
+from .spreadsheets import _event_rows
 from .statistics import (
-    build_audit_rows,
     build_integrity_report,
     build_interval_rows,
     build_statistics,
-    build_subject_statistics,
-    build_timeline_buckets,
-    build_track_rows,
-    build_transition_rows,
+    session_analysis_rows,
 )
 
 
@@ -96,18 +69,37 @@ def session_export_html(request, pk: int):  # pragma: no cover
 def session_export_sql(request, pk: int):  # pragma: no cover
     """Export session events as SQL INSERT statements for downstream analysis."""
     session = get_accessible_session(request.user, pk)
+    columns = (
+        'project',
+        'session',
+        'primary_video',
+        'synced_videos',
+        'observer',
+        'category',
+        'behavior',
+        'behavior_mode',
+        'event_kind',
+        'timestamp_seconds',
+        'subjects',
+        'modifiers',
+        'comment',
+        'created_at',
+    )
+    definitions = ', '.join(
+        name + (' numeric(10,3)' if name == 'timestamp_seconds' else ' text') for name in columns
+    )
     lines = [
         '-- PyBehaviorLog 0.9.5 SQL export',
         'BEGIN;',
-        'CREATE TABLE IF NOT EXISTS pybehaviorlog_event_export (project text, session text, primary_video text, synced_videos text, observer text, category text, behavior text, behavior_mode text, event_kind text, timestamp_seconds numeric(10,3), subjects text, modifiers text, comment text, created_at text);',
+        f'CREATE TABLE IF NOT EXISTS pybehaviorlog_event_export ({definitions});',
     ]
+    insert = 'INSERT INTO pybehaviorlog_event_export (' + ', '.join(columns) + ') VALUES ('
     for row in _event_rows(session):
-        escaped = [str(value).replace("'", "''") for value in row]
-        lines.append(
-            # This exports SQL text for downstream tools; the app never executes it.
-            'INSERT INTO pybehaviorlog_event_export (project, session, primary_video, synced_videos, observer, category, behavior, behavior_mode, event_kind, timestamp_seconds, subjects, modifiers, comment, created_at) VALUES ('  # nosec B608
-            + f"'{escaped[0]}', '{escaped[1]}', '{escaped[2]}', '{escaped[3]}', '{escaped[4]}', '{escaped[5]}', '{escaped[6]}', '{escaped[7]}', '{escaped[8]}', {escaped[9]}, '{escaped[10]}', '{escaped[11]}', '{escaped[12]}', '{escaped[13]}');"
+        values = (
+            str(value) if name == 'timestamp_seconds' else "'" + str(value).replace("'", "''") + "'"
+            for name, value in zip(columns, row, strict=True)
         )
+        lines.append(insert + ', '.join(values) + ');')
     lines.append('COMMIT;')
     response = HttpResponse('\n'.join(lines) + '\n', content_type='application/sql; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="session_{session.pk}_events.sql"'
@@ -362,11 +354,7 @@ def session_export_json(request, pk: int):
         'statistics': build_statistics(session),
         'integrity_report': build_integrity_report(session),
         'interval_rows': build_interval_rows(session),
-        'timeline_buckets': build_timeline_buckets(session),
-        'track_rows': build_track_rows(session),
-        'subject_rows': build_subject_statistics(session),
-        'transition_rows': build_transition_rows(session),
-        'audit_rows': build_audit_rows(session),
+        **session_analysis_rows(session),
         'workflow_status': session.workflow_status,
         'review_notes': session.review_notes,
         'variables': {item.definition.label: item.value for item in session.variable_values.all()},

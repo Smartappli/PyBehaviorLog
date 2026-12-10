@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from django.utils.translation import gettext as _
 
 from tracker.models import Behavior, ObservationEvent, ObservationSession
 
 from .import_values import (
+    ParsedObservation,
     _coerce_name_list,
     _normalize_import_header,
     _resolve_event_kind_token,
     _token_lookup_map,
 )
-from .timecodes import (
-    _decimal,
-)
+from .timecodes import _decimal
 
 
 def parse_tabular_session_rows(
@@ -27,77 +28,14 @@ def parse_tabular_session_rows(
     """Parse CSV/TSV/XLSX rows with BORIS-like columns into a session payload."""
     behavior_lookup = _token_lookup_map(session.project.behaviors.all())
     modifier_lookup = _token_lookup_map(session.project.modifiers.all())
-    warnings: list[str] = []
-    events: list[dict] = []
-    annotations: list[dict] = []
-    line_count = 0
+    parsed = ParsedObservation(strict)
     for index, raw_row in enumerate(rows, start=2):
         row = {_normalize_import_header(key): value for key, value in raw_row.items()}
-        behavior_token, time_token, frame_rate_token, stop_token, duration_token = (
-            _tabular_time_and_behavior(row)
-        )
-        note_token = row.get('annotation') or row.get('note') or row.get('text')
-        if (
-            behavior_token in {None, ''}
-            and note_token not in {None, ''}
-            and time_token not in {None, ''}
-        ):
-            note_time_decimal = _decimal(time_token, default='NaN', frame_rate=frame_rate_token)
-            if note_time_decimal.is_nan():
-                continue
-            note_time = float(note_time_decimal)
-            annotations.append(
-                {
-                    'time': note_time,
-                    'title': str(row.get('title') or 'Imported note'),
-                    'note': str(note_token),
-                    'color': '#f59e0b',
-                }
-            )
-            continue
-        if time_token in {None, ''} or behavior_token in {None, ''}:
-            continue
-        timestamp_decimal = _decimal(time_token, default='NaN', frame_rate=frame_rate_token)
-        if timestamp_decimal.is_nan():
-            message = _('Row %(row)s: invalid time value “%(value)s”.') % {
-                'row': index,
-                'value': time_token,
-            }
-            if strict:
-                raise ValueError(message)
-            warnings.append(message)
-            continue
-        timestamp, stop_seconds = _tabular_stop_time(
-            timestamp_decimal, stop_token, frame_rate_token, duration_token
-        )
-        behavior = behavior_lookup.get(str(behavior_token).casefold())
-        if behavior is None:
-            message = _('Row %(row)s: unknown behavior token “%(token)s”.') % {
-                'row': index,
-                'token': behavior_token,
-            }
-            if strict:
-                raise ValueError(message)
-            warnings.append(message)
-            continue
-        line_count += 1
-        _append_tabular_events(row, behavior, modifier_lookup, timestamp, stop_seconds, events)
-    payload = {
-        'schema': source_format,
-        'events': events,
-        'annotations': annotations,
-    }
-    report = {
-        'detected_format': source_format,
-        'line_count': line_count,
-        'event_count': len(events),
-        'annotation_count': len(annotations),
-        'warnings': warnings,
-    }
-    return payload, report
+        _parse_tabular_row(index, row, behavior_lookup, modifier_lookup, parsed)
+    return parsed.result(source_format)
 
 
-def _append_tabular_events(row, behavior, modifier_lookup, timestamp, stop_seconds, events):
+def _tabular_events(row, behavior, modifier_lookup, timestamp, stop_seconds):
     explicit_kind = _resolve_event_kind_token(
         str(
             row.get('event_kind')
@@ -141,10 +79,11 @@ def _append_tabular_events(row, behavior, modifier_lookup, timestamp, stop_secon
         and stop_seconds is not None
         and stop_seconds >= timestamp
     ):
-        events.append(base_event | {'event_kind': ObservationEvent.KIND_START})
-        events.append(base_event | {'time': stop_seconds, 'event_kind': ObservationEvent.KIND_STOP})
-    else:
-        events.append(base_event)
+        return [
+            base_event | {'event_kind': ObservationEvent.KIND_START},
+            base_event | {'time': stop_seconds, 'event_kind': ObservationEvent.KIND_STOP},
+        ]
+    return [base_event]
 
 
 def _tabular_frame_index(row):
@@ -193,6 +132,15 @@ def _tabular_stop_time(timestamp_decimal, stop_token, frame_rate_token, duration
     return timestamp, stop_seconds
 
 
+@dataclass(frozen=True)
+class _TabularColumns:
+    behavior: object
+    time: object
+    frame_rate: object
+    stop: object
+    duration: object
+
+
 def _tabular_time_and_behavior(row):
     time_token = (
         row.get('time')
@@ -229,4 +177,50 @@ def _tabular_time_and_behavior(row):
         or row.get('event')
         or row.get('behavior_name')
     )
-    return behavior_token, time_token, frame_rate_token, stop_token, duration_token
+    return _TabularColumns(behavior_token, time_token, frame_rate_token, stop_token, duration_token)
+
+
+def _parse_tabular_row(index, row, behavior_lookup, modifier_lookup, parsed):
+    columns = _tabular_time_and_behavior(row)
+    note_token = row.get('annotation') or row.get('note') or row.get('text')
+    if (
+        columns.behavior in {None, ''}
+        and note_token not in {None, ''}
+        and columns.time not in {None, ''}
+    ):
+        note_time_decimal = _decimal(columns.time, default='NaN', frame_rate=columns.frame_rate)
+        if note_time_decimal.is_nan():
+            return
+        note_time = float(note_time_decimal)
+        parsed.annotations.append(
+            {
+                'time': note_time,
+                'title': str(row.get('title') or 'Imported note'),
+                'note': str(note_token),
+                'color': '#f59e0b',
+            }
+        )
+        return
+    if columns.time in {None, ''} or columns.behavior in {None, ''}:
+        return
+    timestamp_decimal = _decimal(columns.time, default='NaN', frame_rate=columns.frame_rate)
+    if timestamp_decimal.is_nan():
+        message = _('Row %(row)s: invalid time value “%(value)s”.') % {
+            'row': index,
+            'value': columns.time,
+        }
+        parsed.warn_or_raise(message)
+        return
+    timestamp, stop_seconds = _tabular_stop_time(
+        timestamp_decimal, columns.stop, columns.frame_rate, columns.duration
+    )
+    behavior = behavior_lookup.get(str(columns.behavior).casefold())
+    if behavior is None:
+        message = _('Row %(row)s: unknown behavior token “%(token)s”.') % {
+            'row': index,
+            'token': columns.behavior,
+        }
+        parsed.warn_or_raise(message)
+        return
+    parsed.line_count += 1
+    parsed.events.extend(_tabular_events(row, behavior, modifier_lookup, timestamp, stop_seconds))

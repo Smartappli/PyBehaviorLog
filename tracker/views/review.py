@@ -16,15 +16,12 @@ from .access import (
     _require_project_reviewer,
     accessible_projects_qs,
     get_accessible_session,
+    record_session_update,
     require_form_methods,
 )
-from .constants import (
-    DELETE_CONFIRM_TEMPLATE,
-)
+from .constants import DELETE_CONFIRM_TEMPLATE
 from .downloads import write_delimited
-from .release import (
-    build_release_metadata,
-)
+from .release import build_release_metadata
 
 
 def build_review_queue(user) -> dict:
@@ -220,42 +217,28 @@ def segment_batch_assign(request, pk: int):  # pragma: no cover
         messages.error(request, _('Invalid segment status.'))
         return redirect(session)
 
-    assignee_id = int(assignee_value) if assignee_value else None
-    reviewer_id = int(reviewer_value) if reviewer_value else None
-    update_assignee = request.POST.get('set_assignee') == '1'
-    update_reviewer = request.POST.get('set_reviewer') == '1'
-    update_status = request.POST.get('set_status') == '1'
-
-    updated_count = 0
-    for item in segments:
-        changed = False
-        if update_assignee and item.assignee_id != assignee_id:
-            item.assignee_id = assignee_id
-            changed = True
-        if update_reviewer and item.reviewer_id != reviewer_id:
-            item.reviewer_id = reviewer_id
-            changed = True
-        if update_status and item.status != status_value:
-            item.status = status_value
-            changed = True
-        if changed:
-            item.save(update_fields=['assignee', 'reviewer', 'status', 'updated_at'])
-            updated_count += 1
+    flags = {
+        name: request.POST.get(name) == '1'
+        for name in ('set_assignee', 'set_reviewer', 'set_status')
+    }
+    updates = {}
+    if flags['set_assignee']:
+        updates['assignee_id'] = int(assignee_value) if assignee_value else None
+    if flags['set_reviewer']:
+        updates['reviewer_id'] = int(reviewer_value) if reviewer_value else None
+    if flags['set_status']:
+        updates['status'] = status_value
+    updated_count = _update_review_segments(segments, updates)
 
     if updated_count:
-        ObservationAuditLog.objects.create(
-            session=session,
-            actor=request.user,
-            action=ObservationAuditLog.ACTION_UPDATE,
-            target_type=ObservationAuditLog.TARGET_SESSION,
-            target_id=session.id,
+        record_session_update(
+            session,
+            request.user,
             summary=f'Batch-updated {updated_count} review segments.',
             payload={
                 'segment_ids': [item.id for item in segments],
                 'updated_count': updated_count,
-                'set_assignee': update_assignee,
-                'set_reviewer': update_reviewer,
-                'set_status': update_status,
+                **flags,
             },
         )
         messages.success(request, _('Review segments updated.'))
@@ -368,3 +351,14 @@ def _review_filters(query):
         'reviewer_filter': query.get('reviewer', '').strip(),
         'query_filter': query.get('q', '').strip(),
     }
+
+
+def _update_review_segments(segments, updates):
+    updated_count = 0
+    for segment in segments:
+        if any(getattr(segment, name) != value for name, value in updates.items()):
+            for name, value in updates.items():
+                setattr(segment, name, value)
+            segment.save(update_fields=['assignee', 'reviewer', 'status', 'updated_at'])
+            updated_count += 1
+    return updated_count

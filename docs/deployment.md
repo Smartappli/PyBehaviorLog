@@ -30,8 +30,8 @@
    docker compose exec web python manage.py createsuperuser
    ```
 
-Compose generates a signing key in `.django-secret-key` in the project
-directory on first start. The workers reuse it after restarts. Set
+Compose generates a signing key in the private `signing_data` volume on first
+start. The workers reuse it after restarts. Set
 `DJANGO_SECRET_KEY` to supply a key from your deployment environment.
 
 ## Static files

@@ -18,7 +18,8 @@ def _split_env(value: str) -> list[str]:
     return [item.strip() for item in value.split(',') if item.strip()]
 
 
-def _unique(items: list[str]) -> list[str]:
+def unique_list(items: list[str]) -> list[str]:
+    """Return a duplicate-free list while preserving declaration order."""
     seen = set()
     results = []
     for item in items:
@@ -59,7 +60,7 @@ def dealhost_hosts_from_env(environ: dict[str, str]) -> list[str]:
             host = _host_from_value(item)
             if host:
                 values.append(host)
-    return _unique(values)
+    return unique_list(values)
 
 
 def dealhost_origins_from_env(environ: dict[str, str]) -> list[str]:
@@ -79,7 +80,7 @@ def dealhost_origins_from_env(environ: dict[str, str]) -> list[str]:
             origin = _origin_from_value(item)
             if origin:
                 values.append(origin)
-    return _unique(values)
+    return unique_list(values)
 
 
 def dealhost_sdk_module_name(environ: dict[str, str]) -> str:

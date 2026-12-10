@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from tracker.models import ObservationEvent
 
@@ -13,13 +14,17 @@ BORIS_LATEST_COMPATIBLE_VERSION = '9.12.1'
 BORIS_NATIVE_PROJECT_FORMAT_VERSION = '7.0'
 
 
-@dataclass(frozen=True, slots=True)
-class BorisNativeExportProfile:
+class BorisNativeExportProfile(NamedTuple):
     """Select the native fields supported by a specific BORIS version."""
 
     label: str
-    supports_timing_fields: bool = False
-    supports_media_options: bool = False
+    include_frame_index: bool = False
+    include_scan_sampling_time: bool = False
+    include_observation_time_interval: bool = False
+    include_waveform_flags: bool = False
+    include_player_plot_display: bool = False
+    include_media_playback_defaults: bool = False
+    include_category_config: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,9 +38,21 @@ class BorisNativeMediaContext:
 
 BORIS_NATIVE_EXPORT_PROFILES: dict[str, BorisNativeExportProfile] = {
     '7': BorisNativeExportProfile(label='BORIS 7'),
-    '8': BorisNativeExportProfile(label='BORIS 8', supports_timing_fields=True),
+    '8': BorisNativeExportProfile(
+        label='BORIS 8',
+        include_frame_index=True,
+        include_scan_sampling_time=True,
+        include_observation_time_interval=True,
+    ),
     '9': BorisNativeExportProfile(
-        label='BORIS 9', supports_timing_fields=True, supports_media_options=True
+        label='BORIS 9',
+        include_frame_index=True,
+        include_scan_sampling_time=True,
+        include_observation_time_interval=True,
+        include_waveform_flags=True,
+        include_player_plot_display=True,
+        include_media_playback_defaults=True,
+        include_category_config=True,
     ),
 }
 

@@ -10,9 +10,7 @@ from django.views.decorators.http import require_GET
 
 from tracker.dealhost import build_dealhost_runtime_manifest
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION
 
 
 def build_release_metadata() -> dict:

@@ -16,7 +16,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
 
-from tracker.dealhost import dealhost_hosts_from_env, dealhost_origins_from_env
+from tracker.dealhost import dealhost_hosts_from_env, dealhost_origins_from_env, unique_list
 
 from .signing import signing_key
 
@@ -51,17 +51,6 @@ def env_list(name: str, default: str = '') -> list[str]:
     """Parse a comma-separated environment variable into a cleaned list."""
     raw = env(name, default) or ''
     return [item.strip() for item in raw.split(',') if item.strip()]
-
-
-def unique_list(items: list[str]) -> list[str]:
-    """Return a duplicate-free list while preserving declaration order."""
-    seen = set()
-    results = []
-    for item in items:
-        if item and item not in seen:
-            seen.add(item)
-            results.append(item)
-    return results
 
 
 def sqlite_database_config() -> dict[str, object]:

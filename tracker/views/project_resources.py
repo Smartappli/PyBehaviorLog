@@ -40,13 +40,8 @@ from .access import (
     get_owned_project,
     require_form_methods,
 )
-from .constants import (
-    DELETE_CONFIRM_TEMPLATE,
-    PROJECT_UPDATE_ROUTE,
-)
-from .project_statistics import (
-    build_keyboard_profile_payload,
-)
+from .constants import DELETE_CONFIRM_TEMPLATE, PROJECT_UPDATE_ROUTE
+from .project_statistics import build_keyboard_profile_payload
 
 
 @login_required

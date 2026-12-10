@@ -556,7 +556,7 @@ class ObservationVariableValue(models.Model):
     value = models.CharField(max_length=255, blank=True)
 
     class Meta:
-        """Order records by definition  sort order, definition  label and enforce project constraints."""
+        """Order values by their definition and keep each session/variable pair unique."""
 
         ordering = ['definition__sort_order', 'definition__label']
         constraints = [
@@ -676,7 +676,10 @@ class ObservationEvent(models.Model):
         ordering = ['timestamp_seconds', 'pk']
 
     def __str__(self) -> str:
-        return f'{self.session.title} - {self.behavior.name} - {self.event_kind} @ {self.timestamp_seconds}s'
+        return (
+            f'{self.session.title} - {self.behavior.name} - '
+            f'{self.event_kind} @ {self.timestamp_seconds}s'
+        )
 
     @property
     def modifiers_display(self) -> str:

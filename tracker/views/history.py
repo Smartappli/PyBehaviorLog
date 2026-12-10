@@ -14,9 +14,7 @@ from tracker.models import (
     Subject,
 )
 
-from .timecodes import (
-    _decimal,
-)
+from .timecodes import _decimal
 
 
 def _server_history_key(session_id: int) -> str:

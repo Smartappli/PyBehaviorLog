@@ -5,6 +5,10 @@ the formats and workflows that are publicly documented.
 
 ## BORIS coverage
 
+CSV and TSV exports prefix formula-like text with an apostrophe so spreadsheets
+display it literally. XLSX stores the original text as string cells. The JSON
+formats preserve the original labels and comments for round trips.
+
 ### BORIS 9.12.1 compatibility additions
 
 - Native `.boris` project JSON files are detected by BORIS signatures such as

@@ -24,16 +24,10 @@ from .access import (
     _require_project_reviewer,
     accessible_projects_qs,
     get_accessible_session,
+    record_session_update,
 )
-from .constants import (
-    INVALID_JSON_PAYLOAD,
-)
-from .events import (
-    resolve_event_kind,
-    serialize_annotation,
-    serialize_event,
-    serialize_segment,
-)
+from .constants import INVALID_JSON_PAYLOAD
+from .events import resolve_event_kind, serialize_annotation, serialize_event, serialize_segment
 from .history import (
     _apply_history_entry,
     _pop_server_history,
@@ -41,24 +35,15 @@ from .history import (
     _push_server_history,
     _restore_history_entry,
 )
-from .media import (
-    _relative_media_path,
-    build_media_analysis,
-)
+from .media import _relative_media_path, build_media_analysis
 from .statistics import (
-    build_audit_rows,
     build_integrity_report,
     build_interval_rows,
     build_statistics,
-    build_subject_statistics,
-    build_timeline_buckets,
-    build_track_rows,
-    build_transition_rows,
     compute_state_status,
+    session_analysis_rows,
 )
-from .timecodes import (
-    _decimal,
-)
+from .timecodes import _decimal
 
 
 @login_required
@@ -78,11 +63,7 @@ def session_events_json(request, pk: int):
             ],
             'state_status': compute_state_status(session),
             'stats': build_statistics(session, duration_hint=duration_hint),
-            'timeline_buckets': build_timeline_buckets(session, duration_hint=duration_hint),
-            'track_rows': build_track_rows(session, duration_hint=duration_hint),
-            'subject_rows': build_subject_statistics(session, duration_hint=duration_hint),
-            'transition_rows': build_transition_rows(session),
-            'audit_rows': build_audit_rows(session),
+            **session_analysis_rows(session, duration_hint=duration_hint),
             'interval_rows': build_interval_rows(session),
             'integrity_report': build_integrity_report(session),
             'workflow_status': session.workflow_status,
@@ -280,12 +261,9 @@ def session_undo_api(request, pk: int):
     except ValueError:
         return JsonResponse({'error': _('Unable to apply undo operation.')}, status=400)
     _push_redo_history(request, session.id, entry)
-    ObservationAuditLog.objects.create(
-        session=session,
-        actor=request.user,
-        action=ObservationAuditLog.ACTION_UPDATE,
-        target_type=ObservationAuditLog.TARGET_SESSION,
-        target_id=session.id,
+    record_session_update(
+        session,
+        request.user,
         summary=f'Undo {applied_action} operation.',
         payload={'history_action': applied_action, 'direction': 'undo'},
     )
@@ -312,12 +290,9 @@ def session_redo_api(request, pk: int):
     except ValueError:
         return JsonResponse({'error': _('Unable to apply redo operation.')}, status=400)
     _restore_history_entry(request, session.id, entry, to_stack='undo')
-    ObservationAuditLog.objects.create(
-        session=session,
-        actor=request.user,
-        action=ObservationAuditLog.ACTION_UPDATE,
-        target_type=ObservationAuditLog.TARGET_SESSION,
-        target_id=session.id,
+    record_session_update(
+        session,
+        request.user,
         summary=f'Redo {applied_action} operation.',
         payload={'history_action': applied_action, 'direction': 'redo'},
     )

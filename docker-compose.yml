@@ -8,7 +8,7 @@ services:
     environment:
       DJANGO_DEBUG: "0"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
-      PYBEHAVIORLOG_SECRET_KEY_FILE: /app/.django-secret-key
+      PYBEHAVIORLOG_SECRET_KEY_FILE: /var/lib/pybehaviorlog/signing-key
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost,http://127.0.0.1
       POSTGRES_HOST: db
@@ -21,6 +21,7 @@ services:
       CSRF_COOKIE_SECURE: "0"
     volumes:
       - .:/app
+      - signing_data:/var/lib/pybehaviorlog
       - staticfiles:/app/staticfiles
       - media:/app/media
     depends_on:
@@ -63,6 +64,7 @@ services:
       - redis8_data:/data
 
 volumes:
+  signing_data:
   postgres18_data:
   redis8_data:
   staticfiles:

@@ -14,28 +14,12 @@ from openpyxl import load_workbook
 
 from tracker.models import ObservationSession
 
-from .constants import (
-    CSV_EXTENSION,
-    JSON_EXTENSION,
-    TSV_EXTENSION,
-    XLSX_EXTENSION,
-)
-from .import_values import (
-    _normalize_import_header,
-)
-from .native_import import (
-    _is_native_boris_project_payload,
-    normalize_native_boris_project_payload,
-)
-from .tabular_import import (
-    parse_tabular_session_rows,
-)
-from .text_import import (
-    parse_cowlog_results_text,
-)
-from .timecodes import (
-    _decimal,
-)
+from .constants import CSV_EXTENSION, JSON_EXTENSION, TSV_EXTENSION, XLSX_EXTENSION
+from .import_values import _normalize_import_header
+from .native_import import _is_native_boris_project_payload, normalize_native_boris_project_payload
+from .tabular_import import parse_tabular_session_rows
+from .text_import import parse_cowlog_results_text
+from .timecodes import _decimal
 
 
 def _first_import_content_line(text_payload: str, *, skip_cowlog_metadata: bool = False) -> str:
@@ -187,23 +171,13 @@ def _read_workbook_rows(raw_bytes):
 def load_session_import_payload(
     uploaded_file, session: ObservationSession, *, strict: bool = False
 ) -> tuple[dict, dict]:
-    """Load session payloads from PyBehaviorLog/BORIS JSON, tabular imports, or CowLog text exports."""
+    """Read a session from JSON, a tabular export or a CowLog text file."""
     raw_bytes = uploaded_file.read()
     report = {'warnings': []}
     filename = str(getattr(uploaded_file, 'name', '') or '').lower()
     buffer = io.BytesIO(raw_bytes)
     if zipfile.is_zipfile(buffer):
-        with zipfile.ZipFile(buffer) as archive:
-            names = archive.namelist()
-            candidate = next((name for name in names if name.endswith(JSON_EXTENSION)), None)
-            if candidate is None:
-                raise ValueError(_('The uploaded archive does not contain a session JSON file.'))
-            payload = json.loads(archive.read(candidate).decode('utf-8'))
-            if _is_native_boris_project_payload(payload):
-                payload = normalize_native_boris_project_payload(payload)
-            report['detected_format'] = payload.get('schema', 'json')
-            report['source_name'] = candidate
-            return payload, report
+        return _read_zipped_session(buffer)
     if filename.endswith((CSV_EXTENSION, TSV_EXTENSION, XLSX_EXTENSION)):
         report['source_hint'] = (
             'tabular_extension' if filename.endswith(XLSX_EXTENSION) else 'tabular_header_delimiter'
@@ -244,3 +218,19 @@ def load_session_import_payload(
     payload, parsed_report = parse_cowlog_results_text(session, text_payload, strict=strict)
     report.update(parsed_report)
     return payload, report
+
+
+def _read_zipped_session(buffer):
+    with zipfile.ZipFile(buffer) as archive:
+        names = archive.namelist()
+        candidate = next((name for name in names if name.endswith(JSON_EXTENSION)), None)
+        if candidate is None:
+            raise ValueError(_('The uploaded archive does not contain a session JSON file.'))
+        payload = json.loads(archive.read(candidate).decode('utf-8'))
+        if _is_native_boris_project_payload(payload):
+            payload = normalize_native_boris_project_payload(payload)
+        return payload, {
+            'warnings': [],
+            'detected_format': payload.get('schema', 'json'),
+            'source_name': candidate,
+        }

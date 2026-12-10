@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shlex
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django.utils.translation import gettext as _
@@ -10,26 +11,24 @@ from django.utils.translation import gettext as _
 from tracker.models import Behavior, ObservationEvent, ObservationSession
 
 from .import_values import (
+    ParsedObservation,
     _normalize_import_header,
     _resolve_event_kind_token,
     _token_lookup_map,
 )
-from .timecodes import (
-    _decimal,
-)
+from .timecodes import _decimal
 
 
 def parse_cowlog_results_text(
     session: ObservationSession, raw_text: str, *, strict: bool = False
 ) -> tuple[dict, dict]:
     """Parse CowLog-style plain text results into a session import payload."""
-    behavior_lookup = _token_lookup_map(session.project.behaviors.all())
-    modifier_lookup = _token_lookup_map(session.project.modifiers.all())
-    category_lookup = {item.name.casefold() for item in session.project.categories.all()}
-    lines_processed = 0
-    warnings: list[str] = []
-    events: list[dict] = []
-    annotations: list[dict] = []
+    vocabulary = _CowLogVocabulary(
+        _token_lookup_map(session.project.behaviors.all()),
+        _token_lookup_map(session.project.modifiers.all()),
+        {item.name.casefold() for item in session.project.categories.all()},
+    )
+    parsed = ParsedObservation(strict)
     metadata: dict[str, str] = {}
     detected_frame_rate: str | None = None
     state_marker_used = False
@@ -39,68 +38,23 @@ def parse_cowlog_results_text(
             continue
         if line.startswith('#'):
             detected_frame_rate = _read_cowlog_metadata(
-                line, annotations, metadata, detected_frame_rate
+                line, parsed.annotations, metadata, detected_frame_rate
             )
             continue
-        parts = _split_cowlog_fields(line)
-        if len(parts) < 2:
-            continue
-        timestamp_decimal = _decimal(parts[0], default='NaN', frame_rate=detected_frame_rate)
-        if timestamp_decimal.is_nan():
-            continue
-        timestamp = float(timestamp_decimal)
-        lines_processed += 1
-        tokens = parts[1:]
-        behavior = behavior_lookup.get(tokens[0].casefold())
-        if behavior is None:
-            message = _('Line %(line)s: unknown behavior token “%(token)s”.') % {
-                'line': line_number,
-                'token': tokens[0],
-            }
-            if strict:
-                raise ValueError(message)
-            warnings.append(message)
-            continue
-        event_kind, modifier_names, subject_names, state_marker_used = _cowlog_event_fields(
-            tokens, modifier_lookup, category_lookup, state_marker_used
-        )
-        if behavior.mode == Behavior.MODE_STATE and event_kind == ObservationEvent.KIND_POINT:
-            warnings.append(
-                _(
-                    'Line %(line)s: state behavior %(behavior)s imported as POINT because CowLog text results do not preserve paired state markers by default.'
-                )
-                % {'line': line_number, 'behavior': behavior.name}
-            )
-        events.append(
-            {
-                'time': timestamp,
-                'behavior': behavior.name,
-                'event_kind': event_kind,
-                'modifiers': modifier_names,
-                'subjects': subject_names,
-                'comment': '',
-            }
-        )
-    payload = {
-        'schema': 'cowlog-results-v1',
-        'events': events,
-        'annotations': annotations,
-        'metadata': metadata,
-    }
-    report = {
-        'detected_format': 'cowlog-results-v1',
-        'line_count': lines_processed,
-        'event_count': len(events),
-        'annotation_count': len(annotations),
-        'metadata_keys': sorted(metadata.keys()),
-        'frame_rate': detected_frame_rate,
-        'warnings': warnings,
-        'state_marker_used': state_marker_used,
-    }
+        if _parse_cowlog_event(line, line_number, detected_frame_rate, vocabulary, parsed):
+            state_marker_used = True
+    payload, report = parsed.result('cowlog-results-v1')
+    payload['metadata'] = metadata
+    report.update(
+        metadata_keys=sorted(metadata),
+        frame_rate=detected_frame_rate,
+        state_marker_used=state_marker_used,
+    )
     return payload, report
 
 
-def _cowlog_event_fields(tokens, modifier_lookup, category_lookup, state_marker_used):
+def _cowlog_event_fields(tokens, modifier_lookup, category_lookup):
+    state_marker_used = False
     event_kind = ObservationEvent.KIND_POINT
     modifier_names: list[str] = []
     subject_names: list[str] = []
@@ -186,3 +140,52 @@ def _split_metadata_fields(metadata_line):
         key, value = metadata_parts[0].split(':', 1)
         metadata_parts = [key.strip(), value.strip()]
     return metadata_parts
+
+
+@dataclass(frozen=True)
+class _CowLogVocabulary:
+    behaviors: dict
+    modifiers: dict
+    categories: set
+
+
+def _parse_cowlog_event(line, line_number, detected_frame_rate, vocabulary, parsed):
+    parts = _split_cowlog_fields(line)
+    if len(parts) < 2:
+        return False
+    timestamp_decimal = _decimal(parts[0], default='NaN', frame_rate=detected_frame_rate)
+    if timestamp_decimal.is_nan():
+        return False
+    timestamp = float(timestamp_decimal)
+    parsed.line_count += 1
+    tokens = parts[1:]
+    behavior = vocabulary.behaviors.get(tokens[0].casefold())
+    if behavior is None:
+        message = _('Line %(line)s: unknown behavior token “%(token)s”.') % {
+            'line': line_number,
+            'token': tokens[0],
+        }
+        parsed.warn_or_raise(message)
+        return False
+    event_kind, modifier_names, subject_names, state_marker_used = _cowlog_event_fields(
+        tokens, vocabulary.modifiers, vocabulary.categories
+    )
+    if behavior.mode == Behavior.MODE_STATE and event_kind == ObservationEvent.KIND_POINT:
+        parsed.warnings.append(
+            _(
+                'Line %(line)s: state behavior %(behavior)s imported as POINT because CowLog '
+                'text results do not preserve paired state markers by default.'
+            )
+            % {'line': line_number, 'behavior': behavior.name}
+        )
+    parsed.events.append(
+        {
+            'time': timestamp,
+            'behavior': behavior.name,
+            'event_kind': event_kind,
+            'modifiers': modifier_names,
+            'subjects': subject_names,
+            'comment': '',
+        }
+    )
+    return state_marker_used

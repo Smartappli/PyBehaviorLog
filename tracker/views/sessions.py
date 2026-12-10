@@ -27,42 +27,24 @@ from .access import (
     _require_project_editor,
     accessible_projects_qs,
     get_accessible_session,
+    record_session_update,
     require_form_methods,
 )
-from .constants import (
-    DELETE_CONFIRM_TEMPLATE,
-    INVALID_JSON_PAYLOAD,
-)
-from .events import (
-    serialize_event,
-)
-from .import_files import (
-    load_session_import_payload,
-)
-from .media import (
-    build_media_analysis,
-)
-from .session_data import (
-    _sync_session_videos,
-)
-from .session_import import (
-    import_session_payload,
-)
+from .constants import DELETE_CONFIRM_TEMPLATE, INVALID_JSON_PAYLOAD
+from .events import serialize_event
+from .import_files import load_session_import_payload
+from .media import build_media_analysis
+from .session_data import _sync_session_videos
+from .session_import import import_session_payload
 from .statistics import (
     build_audit_rows,
     build_integrity_report,
     build_interval_rows,
     build_statistics,
-    build_subject_statistics,
-    build_timeline_buckets,
-    build_track_rows,
-    build_transition_rows,
     compute_state_status,
+    session_analysis_rows,
 )
-from .timecodes import (
-    _decimal,
-    _session_duration,
-)
+from .timecodes import _decimal, _session_duration
 
 
 @login_required
@@ -163,7 +145,10 @@ def session_import_json(request, pk: int):  # pragma: no cover
                 action=ObservationAuditLog.ACTION_IMPORT,
                 target_type=ObservationAuditLog.TARGET_IMPORT,
                 target_id=session.id,
-                summary=f'Imported {event_count} events and {annotation_count} annotations from {import_report.get("detected_format", "unknown")}.',
+                summary=(
+                    f'Imported {event_count} events and {annotation_count} annotations '
+                    f'from {import_report.get("detected_format", "unknown")}.'
+                ),
                 payload={
                     'event_count': event_count,
                     'annotation_count': annotation_count,
@@ -175,7 +160,8 @@ def session_import_json(request, pk: int):  # pragma: no cover
             messages.success(
                 request,
                 _(
-                    'Import complete from %(format)s. Imported events: %(events)s. Imported annotations: %(annotations)s.'
+                    'Import complete from %(format)s. Imported events: %(events)s. Imported '
+                    'annotations: %(annotations)s.'
                 )
                 % {
                     'format': import_report.get('detected_format', _('unknown format')),
@@ -274,12 +260,9 @@ def session_workflow_action(request, pk: int):
     if action == 'save_notes':
         session.review_notes = review_notes
         session.save(update_fields=['review_notes'])
-        ObservationAuditLog.objects.create(
-            session=session,
-            actor=request.user,
-            action=ObservationAuditLog.ACTION_UPDATE,
-            target_type=ObservationAuditLog.TARGET_SESSION,
-            target_id=session.id,
+        record_session_update(
+            session,
+            request.user,
             summary='Review notes updated.',
             payload={'review_notes': review_notes},
         )
@@ -356,11 +339,7 @@ def session_player(request, pk: int):  # pragma: no cover
             'subject_groups': session.project.subject_groups.all(),
             'state_status': compute_state_status(session),
             'stats': build_statistics(session),
-            'timeline_buckets': build_timeline_buckets(session),
-            'track_rows': build_track_rows(session),
-            'subject_rows': build_subject_statistics(session),
-            'transition_rows': build_transition_rows(session),
-            'audit_rows': build_audit_rows(session),
+            **session_analysis_rows(session),
             'interval_rows': build_interval_rows(session),
             'integrity_report': build_integrity_report(session),
             'annotations': session.annotations.all(),

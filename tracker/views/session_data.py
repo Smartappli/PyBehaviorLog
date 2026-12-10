@@ -6,20 +6,10 @@ from pathlib import Path
 
 from tracker.models import ObservationSession, SessionVideoLink
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-)
-from .ethograms import (
-    build_ethogram_payload,
-)
-from .events import (
-    serialize_annotation,
-    serialize_segment,
-)
-from .media import (
-    _media_kind_from_name,
-    _relative_media_path,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION
+from .ethograms import build_ethogram_payload
+from .events import serialize_annotation, serialize_segment
+from .media import _media_kind_from_name, _relative_media_path
 from .media_fields import (
     _session_frame_rate_value,
     _session_media_duration_value,

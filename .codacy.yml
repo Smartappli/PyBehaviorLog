@@ -1,6 +1,6 @@
 ---
 engines:
-  # These are dependency manifests. OSV and Trivy still receive them.
+  # OSV scans these dependency manifests. They are not Python source.
   ruff:
     exclude_paths: &python_manifests
       - "uv.lock"

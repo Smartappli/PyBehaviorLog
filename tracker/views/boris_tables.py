@@ -4,27 +4,16 @@ from __future__ import annotations
 
 from tracker.models import Behavior, ObservationEvent, ObservationSession
 
-from .constants import (
-    BORIS_LATEST_COMPATIBLE_VERSION,
-    NO_FOCAL_SUBJECT_LABEL,
-)
-from .intervals import (
-    _build_event_interval_rows,
-    _format_seconds_token,
-)
-from .media import (
-    _media_title_from_path,
-    _relative_media_path,
-)
+from .constants import BORIS_LATEST_COMPATIBLE_VERSION, NO_FOCAL_SUBJECT_LABEL
+from .intervals import _build_event_interval_rows, _format_seconds_token
+from .media import _media_title_from_path, _relative_media_path
 from .media_fields import (
     _boris_media_source_fields,
     _session_frame_rate_value,
     _session_media_duration_value,
     _session_source_label,
 )
-from .timecodes import (
-    _session_duration,
-)
+from .timecodes import _session_duration
 
 
 def build_boris_tabular_event_rows(session: ObservationSession) -> tuple[list[str], list[list]]:

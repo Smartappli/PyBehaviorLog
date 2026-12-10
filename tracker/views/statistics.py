@@ -7,9 +7,7 @@ from decimal import Decimal
 
 from tracker.models import Behavior, ObservationEvent, ObservationSession
 
-from .timecodes import (
-    _session_duration,
-)
+from .timecodes import _session_duration
 
 
 def compute_state_status(session: ObservationSession) -> dict[int, bool]:
@@ -430,7 +428,10 @@ def build_integrity_report(session: ObservationSession) -> dict:
                 issues.append(
                     {
                         'severity': 'warning',
-                        'message': f'Duplicate START for {event.behavior.name} at {event.timestamp_seconds}s.',
+                        'message': (
+                            f'Duplicate START for {event.behavior.name} '
+                            f'at {event.timestamp_seconds}s.'
+                        ),
                     }
                 )
             open_states[event.behavior_id] = event.timestamp_seconds
@@ -439,7 +440,10 @@ def build_integrity_report(session: ObservationSession) -> dict:
                 issues.append(
                     {
                         'severity': 'warning',
-                        'message': f'STOP without START for {event.behavior.name} at {event.timestamp_seconds}s.',
+                        'message': (
+                            f'STOP without START for {event.behavior.name} '
+                            f'at {event.timestamp_seconds}s.'
+                        ),
                     }
                 )
             else:
@@ -455,3 +459,14 @@ def build_integrity_report(session: ObservationSession) -> dict:
             )
 
     return {'issue_count': len(issues), 'issues': issues}
+
+
+def session_analysis_rows(session, duration_hint=None):
+    """Return the common time, track, subject, transition and audit tables."""
+    return {
+        'timeline_buckets': build_timeline_buckets(session, duration_hint=duration_hint),
+        'track_rows': build_track_rows(session, duration_hint=duration_hint),
+        'subject_rows': build_subject_statistics(session, duration_hint=duration_hint),
+        'transition_rows': build_transition_rows(session),
+        'audit_rows': build_audit_rows(session),
+    }

@@ -10,31 +10,17 @@ from django.utils.text import slugify
 
 from tracker.models import Project
 
-from .access import (
-    get_accessible_session,
-)
-from .boris_project import (
-    build_project_boris_payload,
-)
+from .access import get_accessible_session
+from .boris_project import build_project_boris_payload
 from .compatibility_reports import (
     build_project_compatibility_report,
     build_session_compatibility_report,
 )
-from .constants import (
-    BORIS_PROJECT_JSON,
-)
-from .ethograms import (
-    build_ethogram_payload,
-)
-from .media import (
-    _relative_media_path,
-)
-from .project_statistics import (
-    build_project_statistics,
-)
-from .session_data import (
-    build_boris_like_payload,
-)
+from .constants import BORIS_PROJECT_JSON
+from .ethograms import build_ethogram_payload
+from .media import _relative_media_path
+from .project_statistics import build_project_statistics
+from .session_data import build_boris_like_payload
 
 
 def build_reproducibility_bundle(project: Project) -> dict[str, bytes]:

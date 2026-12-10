@@ -27,6 +27,8 @@ class SigningKeyTests(SimpleTestCase):
             with self.assertRaises(ImproperlyConfigured):
                 signing_key(root, debug=False)
             os.environ['PYBEHAVIORLOG_SECRET_KEY_FILE'] = str(root / 'installation-key')
-            self.assertEqual(signing_key(root, debug=False), signing_key(root, debug=False))
+            persistent = signing_key(root, debug=False)
+            os.environ['DJANGO_SECRET_KEY'] = 'change-this-to-a-long-random-secret'
+            self.assertEqual(signing_key(root, debug=False), persistent)
             os.environ['DJANGO_SECRET_KEY'] = 'provided-by-deployment'
             self.assertEqual(signing_key(root, debug=False), os.environ['DJANGO_SECRET_KEY'])
