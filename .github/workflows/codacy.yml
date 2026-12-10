@@ -1,16 +1,3 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-# This workflow checks out code, performs a Codacy security scan
-# and integrates the results with the
-# GitHub Advanced Security code scanning feature.  For more information on
-# the Codacy security scan action usage and parameters, see
-# https://github.com/codacy/codacy-analysis-cli-action.
-# For more information on Codacy Analysis CLI in general, see
-# https://github.com/codacy/codacy-analysis-cli.
-
 name: Codacy Security Scan
 
 on:
@@ -37,22 +24,23 @@ jobs:
       # Checkout the repository to the GitHub Actions runner
       - name: Checkout code
         uses: actions/checkout@v7
-
-      # Execute Codacy Analysis CLI and generate a SARIF output with the security issues identified during the analysis
-      - name: Run Codacy Analysis CLI
-        uses: codacy/codacy-analysis-cli-action@562ee3e92b8e92df8b67e0a5ff8aa8e261919c08
         with:
-          # Check https://github.com/codacy/codacy-analysis-cli#project-token to get your project token from your Codacy repository
-          # You can also omit the token and run the tools that support default configurations
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          verbose: true
-          output: results.sarif
-          format: sarif
-          # Adjust severity of non-security issues
-          gh-code-scanning-compat: true
-          # Force 0 exit code to allow SARIF file generation
-          # This will handover control about PR rejection to the GitHub side
-          max-allowed-issues: 2147483647
+          persist-credentials: false
+
+      - name: Run Codacy Analysis CLI
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+          CODACY_DOCKER_BIN: ${{ github.workspace }}/.github/scripts/codacy-docker.sh
+          CLI_VERSION: 7.9.25
+          CLI_SHA256: 5998ffac3bc5b5763fed0ccd25093b8f9008c01e52403d4da1fd2a1fce5e923c
+        run: |
+          jar="$RUNNER_TEMP/codacy-analysis-cli.jar"
+          curl --fail --location --silent --show-error --retry 3 --output "$jar" \
+            "https://github.com/codacy/codacy-analysis-cli/releases/download/$CLI_VERSION/codacy-analysis-cli-assembly.jar"
+          printf '%s  %s\n' "$CLI_SHA256" "$jar" | sha256sum --check
+          java -jar "$jar" analyze --verbose --directory "$GITHUB_WORKSPACE" \
+            --format sarif --output "$RUNNER_TEMP/results.sarif" --gh-code-scanning-compat \
+            --fail-if-incomplete --max-allowed-issues 2147483647
 
       - name: Prepare Codacy reports for code scanning
         run: |
@@ -63,7 +51,7 @@ jobs:
           from pathlib import Path
           from urllib.parse import quote
 
-          report = json.loads(Path('results.sarif').read_text(encoding='utf-8'))
+          report = json.loads((Path(os.environ['RUNNER_TEMP']) / 'results.sarif').read_text(encoding='utf-8'))
           runs = report.get('runs') or []
           if not runs:
               raise SystemExit('Codacy did not produce any SARIF runs')
@@ -76,6 +64,9 @@ jobs:
               run.setdefault('automationDetails', {})['id'] = (
                   f'codacy/{quote(name, safe="")}/{occurrences[name]}/'
               )
+
+          if 'Trivy (reported by Codacy)' not in occurrences:
+              raise SystemExit('Missing Trivy analysis in the Codacy SARIF report')
 
           target = Path(os.environ['RUNNER_TEMP']) / 'codacy-sarif'
           target.mkdir()
