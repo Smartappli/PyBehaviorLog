@@ -1,0 +1,22 @@
+title = "PyBehaviorLog secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "database-url-password"
+description = "Password embedded in a database connection URL"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?)://[^:/@?#\s"'<>]*:([^/@?#\s"'<>]+)@[^/@?#\s"'<>]+'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mongodb", "redis"]
+
+[[rules.allowlists]]
+description = "The URL references a password supplied through the environment"
+regexes = ['''^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})$''']
+
+[[rules]]
+id = "http-authorization-credential"
+description = "Literal credential in an HTTP Basic or Bearer authorization header"
+regex = '''(?i)\bauthorization["']?[ \t]*:[ \t]*["']?(?:basic|bearer)[ \t]+([a-z0-9._~+/-]+=*)'''
+secretGroup = 1
+keywords = ["authorization"]

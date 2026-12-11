@@ -1,0 +1,2 @@
+# The original Dealhost template used literal USER, PASSWORD and HOST placeholders.
+c26355c486a7c14ae2329a5daa284804b43a3266:deploy/dealhost.env.example:database-url-password:10

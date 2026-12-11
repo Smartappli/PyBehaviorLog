@@ -36,6 +36,20 @@ Security reports are especially useful when they affect:
   injection
 - secret handling and production configuration
 
+## Secret scanning with Gitleaks
+
+The Gitleaks workflow checks the history of all fetched branches and tags on
+pushes, pull requests, and manual runs. To run the check locally, start from a
+full clone with up-to-date branches and tags.
+
+```bash
+gitleaks git --redact=100 --log-opts="--all --full-history --root --diff-merges=first-parent" .
+```
+
+For each finding, the workflow prints the commit, file, line, and rule. If a
+credential was exposed, rotate or revoke it with its issuer. Deleting it from
+the current tree leaves the original commit in history.
+
 ## Maintainer Response
 
 Maintainers will triage reports based on severity, reproducibility, and affected
