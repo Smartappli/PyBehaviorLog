@@ -753,9 +753,9 @@ tzdata==2026.6 ; sys_platform == 'win32' \
     # via
     #   django
     #   psycopg
-virtualenv==21.17.2 \
-    --hash=sha256:46493914561ad7a720c18c34f0180718ce8ad6cec8b52919f4097380cb9af6bf \
-    --hash=sha256:705728cafe7709f4bf40c59fe5d59d30e7c8defc546ae04a331b8a5222979c6b
+virtualenv==21.17.4 \
+    --hash=sha256:85c4373f108e9bca4e7e4f4e02de9fc1cf03aedfbc848c5b741a59914451c6a6 \
+    --hash=sha256:f9891fc1c2ffb9d4170457de0abebb40f3868359c172c5cea486a60e878a1f29
     # via pre-commit
 wcwidth==0.9.6 \
     --hash=sha256:0b5a38cef327b072e608a27f2bbe6a5110c3ebe5e9afc353122dc8129d788b93 \
