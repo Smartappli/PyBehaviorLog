@@ -536,9 +536,9 @@ packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
     --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
     # via virtualenv
-pip-licenses==6.0.1 \
-    --hash=sha256:331a6e09e5e35317aad327c80d095009082e8a5e870a263d8f3e8034ac198237 \
-    --hash=sha256:d769b03706f935f6c7ef69ceb0d5abade77df37f6c85b198827aeb58a0e69fac
+pip-licenses==6.0.2 \
+    --hash=sha256:06f77da568f4dc3a4addd2a997f4abfbf2baafcc0d4069931b65b533f6e3fa52 \
+    --hash=sha256:079fdb626680dd3a445f18bcd1e4660891be083e1685a1ec9568610c0efee00c
     # via -r requirements-ci.in
 platformdirs==4.14.10 \
     --hash=sha256:07e98f10d92bf06a67da3ed7c0ddaf972b44d2325294e42e63bf7ac56eb98207 \
