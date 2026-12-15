@@ -81,7 +81,7 @@ jobs:
 
       - name: Set up the CodeQL CLI
         id: codeql
-        uses: github/codeql-action/setup-codeql@v4.39.6
+        uses: github/codeql-action/setup-codeql@v4.39.7
 
       - name: Publish each SARIF batch and wait for GitHub to process it
         env:
