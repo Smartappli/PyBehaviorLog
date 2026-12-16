@@ -1,4 +1,4 @@
-# PyBehaviorLog 0.9.5
+# PyBehaviorLog 0.9.6
 
 [![CI](https://github.com/Smartappli/PyBehaviorLog/actions/workflows/ci.yml/badge.svg)](https://github.com/Smartappli/PyBehaviorLog/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Smartappli/PyBehaviorLog/actions/workflows/codeql.yml/badge.svg)](https://github.com/Smartappli/PyBehaviorLog/actions/workflows/codeql.yml)
@@ -7,7 +7,7 @@
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Smartappli_PyBehaviorLog&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Smartappli_PyBehaviorLog)
 
 PyBehaviorLog is an ASGI-first behavioral observation platform built with Django
-6.0.5. It is designed for research teams who need video-assisted coding, live
+6.1.4. It is designed for research teams who need video-assisted coding, live
 observations, structured ethograms, review workflows, and exportable analytics
 without being locked into a desktop-only workflow.
 
@@ -80,7 +80,7 @@ This version extends the earlier CowLog/BORIS-inspired foundations with:
 ## Runtime stack
 
 - Python 3.13+
-- Django 6.0.5
+- Django 6.1.4
 - Granian (ASGI server)
 - PostgreSQL 18
 - Redis 8
