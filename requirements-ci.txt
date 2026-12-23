@@ -552,9 +552,9 @@ prettytable==3.19.0 \
     --hash=sha256:0ecedd6d9a560b330503bef15791b77954fa46b7123203d91e463330b61959ba \
     --hash=sha256:66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383
     # via pip-licenses
-psycopg==3.3.10 \
-    --hash=sha256:29583a16c32c3472839df753e4297ce1b02511b3b0204d7f8e90c53de6a1d972 \
-    --hash=sha256:a0c6910e905c0bf28ece8a5c6374ecacdb21c32938dc376090add4b59b433440
+psycopg==3.3.11 \
+    --hash=sha256:4def5804265c295cf4ceb25687864f9e1dcb10960d2aa3696f00976e8c4583c4 \
+    --hash=sha256:df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e
     # via -r requirements.txt
 psycopg-binary==3.3.10 ; implementation_name != 'pypy' \
     --hash=sha256:01925fafcb837c7cd85863918c691f7dd38cabeda33ca68dc555c129591e2887 \
