@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Auto label pull request
-        uses: release-drafter/release-drafter/autolabeler@219950ee989b0cc9e6515de35a006bb6686309b7
+        uses: release-drafter/release-drafter/autolabeler@a8c0645c9a394340fc4c35b945a4c5d227fd82da
         with:
           # Fork and Dependabot workflows receive a read-only token.
           dry-run: >-
